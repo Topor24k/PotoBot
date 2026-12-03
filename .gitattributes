@@ -1,0 +1,11 @@
+# Normalise line endings in the repo (LF), whatever OS people work on
+* text=auto eol=lf
+
+# Binary assets
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.woff binary
+*.woff2 binary
