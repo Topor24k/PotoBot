@@ -53,56 +53,7 @@ export function Countdown({ value, total, label }: { value: number | null; total
   );
 }
 
-/* ---------- Framing guide (the part of the camera image that lands in the strip) ---------- */
-export function FramingGuide({
-  stage,
-  video,
-  aspect,
-  visible,
-  hint,
-}: {
-  stage: { w: number; h: number };
-  video: { w: number; h: number };
-  aspect: number;
-  visible: boolean;
-  hint?: string;
-}) {
-  if (!visible || !stage.w || !video.w) return null;
-  // The preview shows the whole camera image (object-contain), like a phone camera app.
-  const scale = Math.min(stage.w / video.w, stage.h / video.h);
-  const offX = (stage.w - video.w * scale) / 2;
-  const offY = (stage.h - video.h * scale) / 2;
-  let cw = video.w;
-  let ch = cw / aspect;
-  if (ch > video.h) {
-    ch = video.h;
-    cw = ch * aspect;
-  }
-  const x = offX + ((video.w - cw) / 2) * scale;
-  const y = offY + ((video.h - ch) / 2) * scale;
-  const w = cw * scale;
-  const h = ch * scale;
-  const corner = "absolute size-6 border-white";
-  return (
-    <div
-      className="pointer-events-none absolute transition-all duration-300 motion-reduce:transition-none"
-      style={{ left: x, top: y, width: w, height: h, boxShadow: "0 0 0 9999px rgb(0 0 0 / 0.42)" }}
-      aria-hidden="true"
-    >
-      <span className={cn(corner, "left-0 top-0 rounded-tl-lg border-l-[3px] border-t-[3px]")} />
-      <span className={cn(corner, "right-0 top-0 rounded-tr-lg border-r-[3px] border-t-[3px]")} />
-      <span className={cn(corner, "bottom-0 left-0 rounded-bl-lg border-b-[3px] border-l-[3px]")} />
-      <span className={cn(corner, "bottom-0 right-0 rounded-br-lg border-b-[3px] border-r-[3px]")} />
-      {hint && (
-        <span className="absolute inset-x-0 top-2 mx-auto w-max max-w-full truncate rounded-full bg-black/55 short:top-14 px-3 py-1 text-center text-[11px] font-semibold text-white/90">
-          {hint}
-        </span>
-      )}
-    </div>
-  );
-}
-
-/* ---------- Thumbnail tray ---------- */
+/* ---------- Shot tray (thumbnails of the photos taken so far) ---------- */
 export function ShotTray({
   shots,
   count,
@@ -244,7 +195,7 @@ export function ReviewGrid({
               <li key={i} className="group relative overflow-hidden rounded-2xl bg-muted">
                 {s ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={s.url} alt={`Photo ${i + 1}`} className="aspect-[4/3] w-full object-cover" />
+                  <img src={s.url} alt={`Photo ${i + 1}`} className="aspect-[4/3] w-full bg-black object-contain" />
                 ) : (
                   <div className="grid aspect-[4/3] w-full place-items-center text-sm text-muted-foreground">Not taken</div>
                 )}

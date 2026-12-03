@@ -3,7 +3,7 @@
 import { ArrowRight, Clapperboard, Pause, RefreshCcw, RotateCcw, SlidersHorizontal, SwitchCamera, Timer, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -22,7 +22,6 @@ import { revokeShot, useBooth } from "@/lib/booth/store";
 import { MAX_PHOTOS, shotsFromFiles } from "@/lib/booth/import-photos";
 import type { BoothSettings, Shot, TimerSeconds } from "@/lib/booth/types";
 import { beep, isRecordingSupported, shutterSound, unlockAudio, vibrate } from "@/lib/media";
-import { boothLayoutId, computeLayout, getLayout } from "@/lib/render/layouts";
 import { newId } from "@/lib/render/templates";
 import { cn } from "@/lib/utils";
 import {
@@ -30,7 +29,6 @@ import {
   CameraLoading,
   Countdown,
   CountPicker,
-  FramingGuide,
   LastShotThumb,
   ReviewGrid,
   RoundAction,
@@ -119,14 +117,12 @@ export function Booth() {
   const [flash, setFlash] = useState(false);
   const [preview, setPreview] = useState<Shot | null>(null);
   const [announce, setAnnounce] = useState("");
-  const [stage, setStage] = useState({ w: 0, h: 0 });
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [importing, setImporting] = useState(false);
   const freshRef = useRef(true);
   const abortRef = useRef<AbortController | null>(null);
   const tapRef = useRef<(() => void) | null>(null);
-  const stageRef = useRef<HTMLDivElement>(null);
   const shotsRef = useRef<(Shot | null)[]>([]);
   useEffect(() => {
     shotsRef.current = shots;
@@ -140,7 +136,6 @@ export function Booth() {
     capture,
     canSwitch,
     videoCount,
-    dims: videoDims,
     zoomStops,
     selectZoom,
   } = useCamera({ facing: settings.facing, audio: settings.recordReplay && settings.replayAudio });
@@ -162,15 +157,6 @@ export function Booth() {
     });
   }, [hydrate]);
 
-  /* ---------- stage size for the framing guide ---------- */
-  useEffect(() => {
-    const el = stageRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver(([e]) => setStage({ w: e.contentRect.width, h: e.contentRect.height }));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
   /* ---------- stop on unmount / when the tab is hidden ---------- */
   useEffect(() => {
     const onHide = () => document.visibilityState === "hidden" && abortRef.current?.abort();
@@ -181,23 +167,7 @@ export function Booth() {
     };
   }, []);
 
-  const guideAspect = useMemo(() => {
-    const def = getLayout(boothLayoutId(shotCount, settings.layoutId));
-    const slots = computeLayout(def, 34, 18).slots;
-    const s = slots[Math.min(current ?? 0, slots.length - 1)];
-    return s.w / s.h;
-  }, [shotCount, current, settings.layoutId]);
-
-  // Explain the dimmed area for a few seconds whenever the frame shape changes.
-  const [hintFor, setHintFor] = useState<number | null>(null);
   const ready = cameraStatus === "ready";
-  useEffect(() => {
-    if (!ready) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setHintFor(guideAspect);
-    const t = setTimeout(() => setHintFor(null), 5000);
-    return () => clearTimeout(t);
-  }, [ready, guideAspect]);
 
   /* ---------- capture sequence ---------- */
   const shootOne = useCallback(
@@ -493,7 +463,7 @@ export function Booth() {
       </header>
 
       {/* ---------------- Viewfinder ---------------- */}
-      <section ref={stageRef} aria-label="Camera" className="relative min-h-0 flex-1 overflow-hidden bg-black">
+      <section aria-label="Camera" className="relative min-h-0 flex-1 overflow-hidden bg-black">
         <video
           ref={attachVideo}
           playsInline
@@ -514,14 +484,6 @@ export function Booth() {
           onUpload={phase === "setup" ? importPhotos : undefined}
           uploading={importing}
           maxPhotos={MAX_PHOTOS}
-        />
-
-        <FramingGuide
-          stage={stage}
-          video={videoDims}
-          aspect={guideAspect}
-          visible={ready && phase !== "review"}
-          hint={phase === "setup" && hintFor === guideAspect ? "Inside the frame goes in your strip" : undefined}
         />
 
         {/* look-here hint for selfie mode */}

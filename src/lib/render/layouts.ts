@@ -54,11 +54,34 @@ export function getLayout(id: string): LayoutDef {
   return LAYOUTS.find((l) => l.id === id) ?? LAYOUTS[4];
 }
 
-/** The layout the booth frames for: the one picked in setup if it fits the photo count, else the default. */
-export function boothLayoutId(photoCount: number, picked: string | null | undefined): string {
+/** Typical shape (width / height) of a layout's photo slots. */
+export function slotShape(def: LayoutDef) {
+  const cells = def.kind === "feature" ? def.count - 1 : def.count;
+  const hero = def.kind === "feature" ? Math.log(def.heroAspect ?? 4 / 3) : 0;
+  return Math.exp((Math.log(def.aspect) * cells + hero) / def.count);
+}
+
+/** Overall shape (width / height) of a set of photos, or null when there are none. */
+export function photoShape(photos: { width: number; height: number }[]): number | null {
+  const sized = photos.filter((p) => p.width > 0 && p.height > 0);
+  if (!sized.length) return null;
+  return Math.exp(sized.reduce((sum, p) => sum + Math.log(p.width / p.height), 0) / sized.length);
+}
+
+/**
+ * The strip layout to start with: the one picked in setup if it fits the photo count;
+ * otherwise ("Auto") the layout whose slots best match the photos' shape, so photos taken
+ * with the phone upright get tall slots and sideways photos get wide ones.
+ */
+export function boothLayoutId(photoCount: number, picked: string | null | undefined, photoAspect?: number | null): string {
   const n = Math.min(8, Math.max(1, photoCount));
   const def = picked ? LAYOUTS.find((l) => l.id === picked) : undefined;
-  return def && def.count === n ? def.id : DEFAULT_LAYOUT_FOR_COUNT[n];
+  if (def && def.count === n) return def.id;
+  let best = getLayout(DEFAULT_LAYOUT_FOR_COUNT[n]);
+  if (!photoAspect) return best.id;
+  const off = (l: LayoutDef) => Math.abs(Math.log(slotShape(l)) - Math.log(photoAspect));
+  for (const l of LAYOUTS) if (l.count === n && off(l) < off(best) - 0.01) best = l;
+  return best.id;
 }
 
 export function layoutsForCount(photoCount: number) {

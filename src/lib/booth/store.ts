@@ -1,7 +1,7 @@
 "use client";
 
 import { create } from "zustand";
-import { boothLayoutId } from "@/lib/render/layouts";
+import { boothLayoutId, photoShape } from "@/lib/render/layouts";
 import { designFromTemplate } from "@/lib/render/templates";
 import type { Design, PhotoSource } from "@/lib/render/types";
 import { idbDel, idbGet, idbSet } from "./idb";
@@ -154,7 +154,7 @@ export const useBooth = create<BoothState>((set, get) => ({
     const { design, shots, settings } = get();
     if (design) return design;
     if (!shots.length) return null;
-    const d = designFromTemplate("minimal", shots.length, { layoutId: boothLayoutId(shots.length, settings.layoutId) });
+    const d = designFromTemplate("minimal", shots.length, { layoutId: boothLayoutId(shots.length, settings.layoutId, photoShape(shots)) });
     set({ design: d });
     return d;
   },

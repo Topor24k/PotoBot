@@ -27,7 +27,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { SIDE_PANEL_QUERY, useMediaQuery } from "@/hooks/use-media-query";
 import { useBooth } from "@/lib/booth/store";
-import { boothLayoutId } from "@/lib/render/layouts";
+import { boothLayoutId, photoShape } from "@/lib/render/layouts";
 import { renderStrip } from "@/lib/render/render-strip";
 import { getSticker } from "@/lib/render/stickers";
 import { designFromTemplate } from "@/lib/render/templates";
@@ -77,7 +77,7 @@ export function Studio() {
     void hydrate().then(() => {
       const st = useBooth.getState();
       if (!st.shots.length || st.design) return;
-      st.setDesign(designFromTemplate("minimal", st.shots.length, { layoutId: boothLayoutId(st.shots.length, st.settings.layoutId) }));
+      st.setDesign(designFromTemplate("minimal", st.shots.length, { layoutId: boothLayoutId(st.shots.length, st.settings.layoutId, photoShape(st.shots)) }));
     });
   }, [hydrate]);
 

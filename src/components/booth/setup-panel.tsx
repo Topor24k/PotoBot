@@ -1,12 +1,12 @@
 "use client";
 
-import { Clapperboard, Info, Mic } from "lucide-react";
+import { Clapperboard, Info, Mic, Smartphone } from "lucide-react";
 import { useId, useState, useSyncExternalStore } from "react";
 import { LayoutThumb } from "@/components/strip/layout-thumb";
 import { Switch } from "@/components/ui/switch";
 import type { BoothSettings, CaptureMode, TimerSeconds } from "@/lib/booth/types";
 import { isRecordingSupported } from "@/lib/media";
-import { boothLayoutId, LAYOUTS } from "@/lib/render/layouts";
+import { LAYOUTS, type LayoutDef } from "@/lib/render/layouts";
 import { cn } from "@/lib/utils";
 
 const noopSubscribe = () => () => {};
@@ -69,7 +69,8 @@ export function SetupPanel({
   // Server render assumes support; the client corrects it after hydration.
   const canRecord = useSyncExternalStore(noopSubscribe, isRecordingSupported, () => true);
   const layouts = LAYOUTS.filter((l) => l.count === settings.count);
-  const layoutId = boothLayoutId(settings.count, settings.layoutId);
+  // null = Auto: the studio picks tall or wide slots to match the photos
+  const layoutId = layouts.some((l) => l.id === settings.layoutId) ? settings.layoutId : null;
 
   return (
     <div className="flex flex-col gap-5">
@@ -86,32 +87,18 @@ export function SetupPanel({
             Layout
           </p>
           <div role="radiogroup" aria-labelledby={layoutLabel} className="grid grid-cols-2 gap-2">
+            <LayoutOption checked={layoutId === null} onSelect={() => onChange({ layoutId: null })} name="Auto" detail="Matches your photos">
+              <Smartphone aria-hidden="true" className="size-6" />
+            </LayoutOption>
             {layouts.map((l) => (
-              <button
-                key={l.id}
-                type="button"
-                role="radio"
-                aria-checked={layoutId === l.id}
-                onClick={() => onChange({ layoutId: l.id })}
-                className={cn(
-                  "flex items-center gap-3 rounded-xl border p-2 text-left transition-colors",
-                  layoutId === l.id ? "border-foreground bg-foreground/5 ring-1 ring-foreground" : "border-border hover:border-foreground/40",
-                )}
-              >
-                <span className="grid size-12 shrink-0 place-items-center">
-                  <LayoutThumb def={l} size={46} />
-                </span>
-                <span className="min-w-0 text-sm font-semibold leading-tight">
-                  {l.name}
-                  <span className="block text-xs font-normal text-muted-foreground">
-                    {l.aspect < 1 ? "Tall photos" : l.aspect > 1 ? "Wide photos" : "Square photos"}
-                  </span>
-                </span>
-              </button>
+              <LayoutOption key={l.id} checked={layoutId === l.id} onSelect={() => onChange({ layoutId: l.id })} name={l.name} detail={slotLabel(l)}>
+                <LayoutThumb def={l} size={46} />
+              </LayoutOption>
             ))}
           </div>
           <p className="mt-2 text-xs text-muted-foreground">
-            The frame on the camera shows what lands in each photo. Tall photos fit more people when your phone is upright.
+            Hold your phone upright or sideways: the camera always keeps the whole picture. Auto picks tall or wide photo spots to match,
+            and you can change the layout or move each photo later in the studio.
           </p>
         </div>
       )}
@@ -208,5 +195,42 @@ export function SetupPanel({
         </div>
       </div>
     </div>
+  );
+}
+
+function slotLabel(l: LayoutDef) {
+  return l.aspect < 1 ? "Tall photos" : l.aspect > 1 ? "Wide photos" : "Square photos";
+}
+
+function LayoutOption({
+  checked,
+  onSelect,
+  name,
+  detail,
+  children,
+}: {
+  checked: boolean;
+  onSelect: () => void;
+  name: string;
+  detail: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={checked}
+      onClick={onSelect}
+      className={cn(
+        "flex items-center gap-3 rounded-xl border p-2 text-left transition-colors",
+        checked ? "border-foreground bg-foreground/5 ring-1 ring-foreground" : "border-border hover:border-foreground/40",
+      )}
+    >
+      <span className="grid size-12 shrink-0 place-items-center">{children}</span>
+      <span className="min-w-0 text-sm font-semibold leading-tight">
+        {name}
+        <span className="block text-xs font-normal text-muted-foreground">{detail}</span>
+      </span>
+    </button>
   );
 }
