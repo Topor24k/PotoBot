@@ -15,6 +15,11 @@ export type RenderOptions = {
   date?: Date;
   /** longest side used for filtered photos; Infinity = full resolution */
   photoMaxDim?: number;
+  /**
+   * "overlay": only what sits on top of the photos (decorations and stickers), clipped to
+   * the photo slots, on a transparent canvas. Used to lay Memory Replay video under it.
+   */
+  layers?: "all" | "overlay";
 };
 
 export function geometryFor(design: Design): LayoutGeometry {
@@ -36,7 +41,8 @@ export function formatStripDate(d: Date, format: DateFormat) {
   }
 }
 
-function coverCrop(iw: number, ih: number, box: Rect, adj?: PhotoAdjust) {
+/** The source rectangle that fills `box` like object-fit: cover, with the user's zoom & position. */
+export function coverCrop(iw: number, ih: number, box: { w: number; h: number }, adj?: PhotoAdjust) {
   const zoom = Math.max(1, adj?.zoom ?? 1);
   const boxRatio = box.w / box.h;
   let sw: number, sh: number;
@@ -115,6 +121,17 @@ export async function renderStrip(canvas: HTMLCanvasElement, opts: RenderOptions
   ctx.setTransform(pxW / W, 0, 0, pxH / H, 0, 0);
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
+
+  if (opts.layers === "overlay") {
+    ctx.save();
+    ctx.beginPath();
+    photoRects(design, g).forEach((r) => ctx.rect(r.x, r.y, r.w, r.h));
+    ctx.clip();
+    drawDecor(ctx, design.decor, design.decorColor, g, "over");
+    drawStickers(ctx, design, W, H, stickerImages);
+    ctx.restore();
+    return g;
+  }
 
   /* ---------- background ---------- */
   const bg = design.background;
@@ -272,7 +289,31 @@ export async function renderStrip(canvas: HTMLCanvasElement, opts: RenderOptions
     ctx.globalAlpha = 1;
   }
 
-  /* ---------- stickers & text stickers ---------- */
+  drawStickers(ctx, design, W, H, stickerImages);
+
+  return g;
+}
+
+/** Inner photo rectangles (inside the frame border), in design units. */
+export function photoRects(design: Design, g: LayoutGeometry = geometryFor(design)): (Rect & { radius: number })[] {
+  const bw = design.frame.borderWidth * g.unit;
+  const radius = design.frame.radius * g.unit;
+  return g.slots.map((slot) => ({
+    x: slot.x + bw,
+    y: slot.y + bw,
+    w: slot.w - bw * 2,
+    h: slot.h - bw * 2,
+    radius: Math.max(0, radius - bw * 0.6),
+  }));
+}
+
+function drawStickers(
+  ctx: CanvasRenderingContext2D,
+  design: Design,
+  W: number,
+  H: number,
+  stickerImages: (HTMLImageElement | ImageBitmap | null)[],
+) {
   design.stickers.forEach((s, i) => {
     ctx.save();
     ctx.translate(s.x * W, s.y * H);
@@ -303,7 +344,6 @@ export async function renderStrip(canvas: HTMLCanvasElement, opts: RenderOptions
     ctx.restore();
   });
 
-  return g;
 }
 
 /** Measure a text sticker's box in design units (for selection handles). */

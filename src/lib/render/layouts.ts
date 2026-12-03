@@ -54,6 +54,13 @@ export function getLayout(id: string): LayoutDef {
   return LAYOUTS.find((l) => l.id === id) ?? LAYOUTS[4];
 }
 
+/** The layout the booth frames for: the one picked in setup if it fits the photo count, else the default. */
+export function boothLayoutId(photoCount: number, picked: string | null | undefined): string {
+  const n = Math.min(8, Math.max(1, photoCount));
+  const def = picked ? LAYOUTS.find((l) => l.id === picked) : undefined;
+  return def && def.count === n ? def.id : DEFAULT_LAYOUT_FOR_COUNT[n];
+}
+
 export function layoutsForCount(photoCount: number) {
   return LAYOUTS.filter((l) => l.count <= photoCount);
 }

@@ -2,6 +2,7 @@ import "server-only";
 
 import { connection } from "next/server";
 import { getTemplate } from "@/lib/render/templates";
+import type { Design } from "@/lib/render/types";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { STORAGE_BUCKET } from "@/lib/supabase/config";
 import { getSupabaseServer } from "@/lib/supabase/server";
@@ -23,6 +24,8 @@ export type MemoryData = {
   photos: { url: string; downloadUrl: string; position: number; width: number | null; height: number | null }[];
   replay: { url: string; mime: string; durationMs: number; captureOffsetMs: number; shot: number }[];
   replayMirrored: boolean;
+  /** The strip's design, so Memory Replay can play inside the same layout. */
+  design: Design | null;
 };
 
 export type MemoryResult =
@@ -110,6 +113,14 @@ export async function loadMemory(slug: string): Promise<MemoryResult> {
     }))
     .filter((p) => p.url);
 
+  // get_memory() already granted access; read the design for the in-layout replay.
+  let design: Design | null = null;
+  if (m.id) {
+    const { data: row } = await signer.from("creations").select("design").eq("id", m.id).maybeSingle();
+    const d = (row as { design?: Design } | null)?.design;
+    if (d && typeof d.layoutId === "string" && Array.isArray(d.slotPhotos)) design = d;
+  }
+
   const replay = replayItems
     .map((r, i) => ({
       url: replaySigned.data?.[i]?.signedUrl ?? "",
@@ -140,6 +151,7 @@ export async function loadMemory(slug: string): Promise<MemoryResult> {
       photos,
       replay,
       replayMirrored: m.replay_mirrored,
+      design,
     },
   };
 }

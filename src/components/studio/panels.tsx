@@ -2,12 +2,13 @@
 
 import { AlignCenter, AlignLeft, ImagePlus, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { LayoutThumb } from "@/components/strip/layout-thumb";
 import { TemplatePreview } from "@/components/strip/template-preview";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { STRIP_FONTS, type StripFontId } from "@/lib/fonts";
 import { FILTERS, getFilteredPhoto } from "@/lib/render/filters";
-import { computeLayout, LAYOUTS, type LayoutDef } from "@/lib/render/layouts";
+import { LAYOUTS } from "@/lib/render/layouts";
 import { STICKER_CATEGORIES, STICKERS, stickerDataUrl, type StickerCategory } from "@/lib/render/stickers";
 import { designFromTemplate, newId, TEMPLATES } from "@/lib/render/templates";
 import type { DateFormat, DecorId, Design, PatternId, PhotoSource, StickerItem } from "@/lib/render/types";
@@ -19,14 +20,17 @@ export type PanelProps = {
   design: Design;
   photos: PhotoSource[];
   update: (fn: (d: Design) => Design) => void;
+  /** a bigger change that gets an Undo toast */
+  commit: (fn: (d: Design) => Design, message: string) => void;
+  removeSticker: (id: string) => void;
   selection: Selection;
   setSelection: (s: Selection) => void;
 };
 
 /* ---------------- Templates ---------------- */
-export function TemplatesPanel({ design, photos, update }: PanelProps) {
+export function TemplatesPanel({ design, photos, commit }: PanelProps) {
   return (
-    <div role="radiogroup" aria-label="Templates" className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-3">
+    <div role="radiogroup" aria-label="Templates" className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-3 short:grid-cols-3">
       {TEMPLATES.map((t) => {
         const active = design.templateId === t.id;
         return (
@@ -35,7 +39,7 @@ export function TemplatesPanel({ design, photos, update }: PanelProps) {
             type="button"
             role="radio"
             aria-checked={active}
-            onClick={() => update((d) => designFromTemplate(t.id, photos.length, d))}
+            onClick={() => !active && commit((d) => designFromTemplate(t.id, photos.length, d), `${t.name} template applied`)}
             className={cn(
               "group flex flex-col gap-2 rounded-xl p-1.5 text-left transition-colors",
               active ? "bg-foreground text-background" : "hover:bg-muted",
@@ -53,20 +57,7 @@ export function TemplatesPanel({ design, photos, update }: PanelProps) {
 }
 
 /* ---------------- Layout ---------------- */
-function LayoutThumb({ def }: { def: LayoutDef }) {
-  const g = computeLayout(def, 34, 18);
-  const s = 56 / Math.max(g.width, g.height);
-  return (
-    <div className="relative bg-background shadow-sm ring-1 ring-border" style={{ width: g.width * s, height: g.height * s }} aria-hidden="true">
-      {g.slots.map((r, i) => (
-        <span key={i} className="absolute rounded-[1px] bg-foreground/70" style={{ left: r.x * s, top: r.y * s, width: r.w * s, height: r.h * s }} />
-      ))}
-      <span className="absolute bg-foreground/20" style={{ left: g.footer.x * s, top: g.footer.y * s, width: g.footer.w * s * 0.5, height: Math.max(2, g.footer.h * s * 0.25) }} />
-    </div>
-  );
-}
-
-export function LayoutPanel({ design, photos, update }: PanelProps) {
+export function LayoutPanel({ design, photos, commit }: PanelProps) {
   const available = LAYOUTS.filter((l) => l.count <= photos.length);
   const groups = ["Strips", "Grids", "Feature"] as const;
   return (
@@ -76,7 +67,7 @@ export function LayoutPanel({ design, photos, update }: PanelProps) {
         if (!items.length) return null;
         return (
           <PanelSection key={group} title={group}>
-            <div role="radiogroup" aria-label={`${group} layouts`} className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-2">
+            <div role="radiogroup" aria-label={`${group} layouts`} className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-2 short:grid-cols-2">
               {items.map((l) => {
                 const active = design.layoutId === l.id;
                 return (
@@ -86,12 +77,16 @@ export function LayoutPanel({ design, photos, update }: PanelProps) {
                     role="radio"
                     aria-checked={active}
                     onClick={() =>
-                      update((d) => ({
-                        ...d,
-                        layoutId: l.id,
-                        slotPhotos: Array.from({ length: l.count }, (_, i) => d.slotPhotos[i] ?? i % photos.length),
-                        adjust: {},
-                      }))
+                      !active &&
+                      commit(
+                        (d) => ({
+                          ...d,
+                          layoutId: l.id,
+                          slotPhotos: Array.from({ length: l.count }, (_, i) => d.slotPhotos[i] ?? i % photos.length),
+                          adjust: {},
+                        }),
+                        `Layout changed to ${l.name}`,
+                      )
                     }
                     className={cn(
                       "flex items-center gap-3 rounded-xl border p-2.5 text-left transition-colors",
@@ -143,7 +138,7 @@ function FilterThumb({ photo, filterId }: { photo: PhotoSource; filterId: string
 export function FiltersPanel({ design, photos, update }: PanelProps) {
   const photo = photos[design.slotPhotos[0] ?? 0] ?? photos[0];
   return (
-    <div role="radiogroup" aria-label="Filters" className="grid grid-cols-4 gap-2.5 sm:grid-cols-6 lg:grid-cols-3">
+    <div role="radiogroup" aria-label="Filters" className="grid grid-cols-4 gap-2.5 sm:grid-cols-6 lg:grid-cols-3 short:grid-cols-3">
       {FILTERS.map((f) => {
         const active = design.filterId === f.id;
         return (
@@ -203,7 +198,7 @@ export function ColorsPanel({ design, update }: PanelProps) {
         {bg.gradient && <Swatches label="Gradient end color" value={bg.color2} onChange={(color2) => setBg({ color2 })} />}
       </PanelSection>
       <PanelSection title="Pattern">
-        <ChoiceGrid label="Background pattern" value={bg.pattern} options={PATTERNS} onChange={(pattern) => setBg({ pattern })} className="grid-cols-5 lg:grid-cols-3" />
+        <ChoiceGrid label="Background pattern" value={bg.pattern} options={PATTERNS} onChange={(pattern) => setBg({ pattern })} className="grid-cols-5 lg:grid-cols-3 short:grid-cols-3" />
         {bg.pattern !== "none" && <Swatches label="Pattern color" value={bg.patternColor} onChange={(patternColor) => setBg({ patternColor })} />}
       </PanelSection>
       <PanelSection title="Photo frame">
@@ -213,7 +208,7 @@ export function ColorsPanel({ design, update }: PanelProps) {
         <ToggleRow label="Drop shadow" checked={design.frame.shadow} onChange={(shadow) => setFrame({ shadow })} />
       </PanelSection>
       <PanelSection title="Decoration">
-        <ChoiceGrid label="Decoration" value={design.decor} options={DECORS} onChange={(decor) => update((d) => ({ ...d, decor }))} className="grid-cols-3 sm:grid-cols-5 lg:grid-cols-3" />
+        <ChoiceGrid label="Decoration" value={design.decor} options={DECORS} onChange={(decor) => update((d) => ({ ...d, decor }))} className="grid-cols-3 sm:grid-cols-5 lg:grid-cols-3 short:grid-cols-3" />
         {design.decor !== "none" && <Swatches label="Decoration color" value={design.decorColor} onChange={(decorColor) => update((d) => ({ ...d, decorColor }))} />}
       </PanelSection>
     </div>
@@ -251,7 +246,7 @@ function FontPicker({ value, onChange }: { value: StripFontId; onChange: (f: Str
   );
 }
 
-export function TextPanel({ design, update, selection, setSelection }: PanelProps) {
+export function TextPanel({ design, update, removeSticker, selection, setSelection }: PanelProps) {
   const [newText, setNewText] = useState("");
   const selected = selection?.type === "sticker" ? design.stickers.find((s) => s.id === selection.id && s.kind === "text") : undefined;
   const setCaption = (patch: Partial<Design["caption"]>) => update((d) => ({ ...d, caption: { ...d.caption, ...patch } }));
@@ -289,10 +284,7 @@ export function TextPanel({ design, update, selection, setSelection }: PanelProp
           <Button
             variant="destructive"
             className="h-11"
-            onClick={() => {
-              update((d) => ({ ...d, stickers: d.stickers.filter((s) => s.id !== selected.id) }));
-              setSelection(null);
-            }}
+            onClick={() => removeSticker(selected.id)}
           >
             <Trash2 aria-hidden="true" /> Remove text
           </Button>
@@ -353,7 +345,7 @@ export function TextPanel({ design, update, selection, setSelection }: PanelProp
 }
 
 /* ---------------- Stickers ---------------- */
-export function StickersPanel({ design, update, selection, setSelection }: PanelProps) {
+export function StickersPanel({ design, update, commit, removeSticker, selection, setSelection }: PanelProps) {
   const [cat, setCat] = useState<StickerCategory>("Love");
   const selected = selection?.type === "sticker" ? design.stickers.find((s) => s.id === selection.id && s.kind === "sticker") : undefined;
   const patch = (p: Partial<StickerItem>) =>
@@ -403,10 +395,7 @@ export function StickersPanel({ design, update, selection, setSelection }: Panel
             <Button
               variant="destructive"
               className="h-11 flex-1"
-              onClick={() => {
-                update((d) => ({ ...d, stickers: d.stickers.filter((s) => s.id !== selected.id) }));
-                setSelection(null);
-              }}
+              onClick={() => removeSticker(selected.id)}
             >
               <Trash2 aria-hidden="true" /> Remove
             </Button>
@@ -427,7 +416,7 @@ export function StickersPanel({ design, update, selection, setSelection }: Panel
           </button>
         ))}
       </div>
-      <div role="tabpanel" aria-label={`${cat} stickers`} className="grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-4">
+      <div role="tabpanel" aria-label={`${cat} stickers`} className="grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-4 short:grid-cols-4">
         {STICKERS.filter((s) => s.category === cat).map((s) => (
           <button
             key={s.id}
@@ -441,12 +430,12 @@ export function StickersPanel({ design, update, selection, setSelection }: Panel
           </button>
         ))}
       </div>
-      {design.stickers.length > 0 && (
+      {design.stickers.some((s) => s.kind === "sticker") && (
         <Button
           variant="ghost"
           className="h-11 self-start"
           onClick={() => {
-            update((d) => ({ ...d, stickers: d.stickers.filter((s) => s.kind !== "sticker") }));
+            commit((d) => ({ ...d, stickers: d.stickers.filter((s) => s.kind !== "sticker") }), "All stickers removed");
             setSelection(null);
           }}
         >

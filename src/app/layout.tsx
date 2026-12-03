@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { NetworkStatus } from "@/components/site/network-status";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { UI_FONT_VARIABLES } from "@/lib/fonts";
@@ -46,6 +47,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </a>
         <TooltipProvider delayDuration={300}>{children}</TooltipProvider>
         <Toaster position="top-center" richColors closeButton />
+        <NetworkStatus />
       </body>
     </html>
   );

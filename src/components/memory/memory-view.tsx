@@ -1,36 +1,39 @@
 "use client";
 
-import { Camera, CalendarDays, Check, Clapperboard, Download, Eye, ImageIcon, Images, Link2, Loader2, Lock, Share2 } from "lucide-react";
-import { motion, useReducedMotion } from "motion/react";
+import { ChevronDown, Clapperboard, Download, FileImage, ImageIcon, Images, Loader2, Lock, WifiOff } from "lucide-react";
+import { useReducedMotion } from "motion/react";
 import Link from "next/link";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { LogoMark, Wordmark } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
+import { useOnline } from "@/hooks/use-online";
 import type { MemoryData } from "@/lib/memory";
-import { downloadBlob } from "@/lib/media";
-import { qrDataUrl } from "@/lib/qr";
+import { downloadBlob, isRecordingSupported } from "@/lib/media";
+import { liveSlots, recordLiveStrip, type LiveClip } from "@/lib/render/live-strip";
 import { getSupabaseBrowser } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
+import { LiveStrip } from "./live-strip";
 import { ReplayPlayer } from "./replay-player";
 
-type Tab = "strip" | "replay" | "photos";
+type View = "live" | "photo";
 
 const noopSubscribe = () => () => {};
 
+/** What someone sees after scanning a strip's QR code: view it, and download it. */
 export function MemoryView({ data, source }: { data: MemoryData; source: string | null }) {
   const reduce = useReducedMotion();
-  const [tab, setTab] = useState<Tab>("strip");
-  const [qr, setQr] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
-  const [jpgBusy, setJpgBusy] = useState(false);
-  /** This visit was recorded by register_view (first visit this session, not private). */
-  const [counted, setCounted] = useState(false);
+  const online = useOnline();
   // Dates are formatted in the visitor's own locale & timezone, so only after hydration.
   const hydrated = useSyncExternalStore(noopSubscribe, () => true, () => false);
+  const canRecordVideo = useSyncExternalStore(noopSubscribe, isRecordingSupported, () => false);
+  const clips: LiveClip[] = useMemo(() => data.replay.map((r) => ({ url: r.url, shot: r.shot, durationMs: r.durationMs, captureOffsetMs: r.captureOffsetMs })), [data.replay]);
+  const live = Boolean(data.strip && data.design && clips.length && liveSlots(data.design, clips).length);
+  const [view, setView] = useState<View>(live || clips.length ? "live" : "photo");
+  const [jpgBusy, setJpgBusy] = useState(false);
+  const [videoProgress, setVideoProgress] = useState<number | null>(null);
 
   useEffect(() => {
-    void qrDataUrl(`${window.location.origin}/m/${data.slug}?s=qr`, 360).then(setQr);
     if (source === "qr") window.history.replaceState(null, "", `/m/${data.slug}`);
     // count one view per browser session
     const key = `potobot:viewed:${data.slug}`;
@@ -45,21 +48,11 @@ export function MemoryView({ data, source }: { data: MemoryData; source: string 
       ?.rpc("register_view", { p_slug: data.slug, p_source: source === "qr" ? "qr" : "link" })
       .then(({ error }) => {
         if (error) console.warn("[potobot] view not counted:", error.message);
-        else if (data.visibility !== "private") setCounted(true);
       });
-  }, [data.slug, data.visibility, source]);
-
-  const views = data.viewCount + (counted ? 1 : 0);
-  const scans = data.scanCount + (counted && source === "qr" ? 1 : 0);
+  }, [data.slug, source]);
 
   const date = new Date(data.capturedAt ?? data.createdAt);
-  const dateLabel = hydrated ? date.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" }) : " ";
-  const timeLabel = hydrated ? `at ${date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}` : " ";
-  const tabs: { id: Tab; label: string; icon: typeof ImageIcon; show: boolean }[] = [
-    { id: "strip", label: "Photo strip", icon: ImageIcon, show: true },
-    { id: "replay", label: "Memory Replay", icon: Clapperboard, show: data.replay.length > 0 },
-    { id: "photos", label: "Photos", icon: Images, show: data.photos.length > 0 },
-  ];
+  const dateLabel = hydrated ? date.toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" }) : " ";
 
   async function downloadJpg() {
     if (!data.strip) return;
@@ -73,6 +66,7 @@ export function MemoryView({ data, source }: { data: MemoryData; source: string 
       c.getContext("2d")!.drawImage(bmp, 0, 0);
       const blob = await new Promise<Blob>((r, j) => c.toBlob((b) => (b ? r(b) : j(new Error())), "image/jpeg", 0.93));
       downloadBlob(blob, `potobot-${data.slug}.jpg`);
+      toast.success("JPG saved to your downloads.");
     } catch {
       toast.error("Couldn't convert to JPG. Try the PNG download.");
     } finally {
@@ -80,188 +74,212 @@ export function MemoryView({ data, source }: { data: MemoryData; source: string 
     }
   }
 
-  async function share() {
-    const pageUrl = `${window.location.origin}/m/${data.slug}`;
+  async function downloadVideo() {
+    if (!data.strip || !data.design) return;
+    setVideoProgress(0);
     try {
-      if (navigator.share) await navigator.share({ title: data.title, url: pageUrl });
-      else {
-        await navigator.clipboard.writeText(pageUrl);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 1600);
-      }
-    } catch {
-      /* cancelled */
+      const { blob, ext } = await recordLiveStrip({
+        stripUrl: data.strip.url,
+        design: data.design,
+        clips,
+        mirrored: data.replayMirrored,
+        onProgress: (f) => setVideoProgress(f),
+      });
+      downloadBlob(blob, `potobot-${data.slug}-live.${ext}`);
+      toast.success("Video saved to your downloads.");
+    } catch (err) {
+      toast.error(err instanceof Error && err.message ? err.message : "Couldn't make the video. Please try again.");
+    } finally {
+      setVideoProgress(null);
     }
   }
 
+  const replaySeconds = Math.ceil((Math.max(0, ...clips.map((c) => c.captureOffsetMs)) + 2200) / 1000);
+  const hasMotion = live || clips.length > 0;
+
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className="flex min-h-dvh flex-col bg-background">
       <header className="sticky top-0 z-20 border-b border-border bg-background/85 pt-safe backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
+        <div className="mx-auto flex h-14 max-w-5xl items-center px-4 sm:px-6">
           <Link href="/" className="inline-flex items-center gap-2" aria-label="POTOBOT home">
             <LogoMark className="size-8" />
             <Wordmark className="text-lg" />
           </Link>
-          <Button asChild className="h-11 rounded-full bg-brand px-4 text-brand-foreground hover:bg-brand/90">
-            <Link href="/booth">
-              <Camera aria-hidden="true" /> <span className="hidden min-[400px]:inline">Make your own</span>
-              <span className="min-[400px]:hidden">Try it</span>
-            </Link>
-          </Button>
         </div>
       </header>
 
-      <main id="main" className="mx-auto grid w-full max-w-6xl flex-1 gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-12 lg:py-12">
-        <div className="min-w-0">
+      <main id="main" className="mx-auto grid w-full max-w-5xl flex-1 gap-8 px-4 py-6 sm:px-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-12 lg:py-10">
+        <section aria-labelledby="memory-title" className="min-w-0">
           <p className="font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground">A POTOBOT memory</p>
-          <h1 className="text-display mt-2 text-4xl sm:text-5xl">{data.title}</h1>
+          <h1 id="memory-title" className="text-display mt-1 text-3xl sm:text-5xl">
+            {data.title}
+          </h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            {dateLabel} · {data.photoCount} photo{data.photoCount === 1 ? "" : "s"}
+          </p>
+          {data.isOwner && data.visibility === "private" && (
+            <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-muted px-3 py-1.5 text-xs font-semibold">
+              <Lock aria-hidden="true" className="size-3.5" /> Private: only you can see this page
+            </p>
+          )}
 
-          <div role="tablist" aria-label="Memory views" className="scrollbar-none mt-6 flex gap-1.5 overflow-x-auto">
-            {tabs
-              .filter((t) => t.show)
-              .map((t) => (
+          {hasMotion && data.strip && (
+            <div role="radiogroup" aria-label="View" className="mt-5 inline-flex gap-1 rounded-full bg-muted p-1">
+              {(
+                [
+                  { id: "live", label: live ? "Live strip" : "Replay", icon: Clapperboard },
+                  { id: "photo", label: "Photo strip", icon: ImageIcon },
+                ] as const
+              ).map((v) => (
                 <button
-                  key={t.id}
+                  key={v.id}
                   type="button"
-                  role="tab"
-                  id={`mtab-${t.id}`}
-                  aria-selected={tab === t.id}
-                  aria-controls={`mpanel-${t.id}`}
-                  onClick={() => setTab(t.id)}
+                  role="radio"
+                  aria-checked={view === v.id}
+                  onClick={() => setView(v.id)}
                   className={cn(
-                    "inline-flex h-11 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-semibold",
-                    tab === t.id ? "bg-foreground text-background" : "bg-muted hover:bg-muted/70",
+                    "inline-flex h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors",
+                    view === v.id ? "bg-foreground text-background" : "hover:bg-background/60",
                   )}
                 >
-                  <t.icon aria-hidden="true" className="size-4" /> {t.label}
+                  <v.icon aria-hidden="true" className="size-4" /> {v.label}
                 </button>
               ))}
-          </div>
+            </div>
+          )}
 
-          <div role="tabpanel" id={`mpanel-${tab}`} aria-labelledby={`mtab-${tab}`} className="mt-6">
-            {tab === "strip" && (
-              <div className="perspective-near grid place-items-center rounded-[2rem] bg-muted/60 p-6 sm:p-10">
-                {data.strip ? (
-                  <motion.img
-                    src={data.strip.url}
-                    alt={`Photo strip: ${data.title}`}
-                    width={data.strip.width}
-                    height={data.strip.height}
-                    initial={reduce ? false : { opacity: 0, rotateX: 18, y: 30 }}
-                    animate={{ opacity: 1, rotateX: 0, y: 0 }}
-                    transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
-                    className="h-auto max-h-[75svh] w-auto max-w-full rounded-[2px] shadow-[0_40px_80px_-30px_rgba(0,0,0,0.5)]"
-                  />
-                ) : (
-                  <p className="py-20 text-muted-foreground">The strip image is unavailable.</p>
-                )}
+          <div className="mt-5 grid place-items-center rounded-[2rem] bg-muted/60 p-4 sm:p-8">
+            {!data.strip ? (
+              <p className="py-20 text-center text-muted-foreground">The strip image is unavailable right now.</p>
+            ) : view === "live" && live && data.design ? (
+              <div style={{ width: `min(100%, calc(72svh * ${data.strip.width / data.strip.height}))` }}>
+                <LiveStrip
+                  stripUrl={data.strip.url}
+                  alt={`Photo strip: ${data.title}`}
+                  design={data.design}
+                  clips={clips}
+                  mirrored={data.replayMirrored}
+                  autoPlay={!reduce}
+                />
               </div>
-            )}
-            {tab === "replay" && (
-              <ReplayPlayer
-                clips={data.replay}
-                mirrored={data.replayMirrored}
-                total={data.photoCount}
-                photoForShot={(shot) => data.photos.find((p) => p.position === shot)?.url}
+            ) : view === "live" && clips.length ? (
+              <div className="w-full">
+                <ReplayPlayer
+                  clips={data.replay}
+                  mirrored={data.replayMirrored}
+                  total={data.photoCount}
+                  photoForShot={(shot) => data.photos.find((p) => p.position === shot)?.url}
+                />
+              </div>
+            ) : (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={data.strip.url}
+                alt={`Photo strip: ${data.title}`}
+                width={data.strip.width}
+                height={data.strip.height}
+                className="h-auto max-h-[72svh] w-auto max-w-full rounded-[2px] shadow-[0_40px_80px_-30px_rgba(0,0,0,0.5)]"
               />
             )}
-            {tab === "photos" && (
-              <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                {data.photos.map((p) => (
-                  <li key={p.position} className="group relative overflow-hidden rounded-2xl bg-muted">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={p.url} alt={`Original photo ${p.position + 1}`} loading="lazy" className="aspect-[4/3] w-full object-cover" />
-                    {data.allowDownload && (
-                      <Button asChild size="icon" variant="secondary" className="absolute bottom-2 right-2 size-10 rounded-full shadow-md">
-                        <a href={p.downloadUrl} aria-label={`Download photo ${p.position + 1}`}>
-                          <Download aria-hidden="true" />
-                        </a>
-                      </Button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
           </div>
-        </div>
-
-        <aside className="flex flex-col gap-5">
-          <section className="rounded-3xl border border-border bg-card p-6" aria-label="Details">
-            <dl className="grid gap-4 text-sm">
-              <div className="flex items-start gap-3">
-                <CalendarDays aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-                <div>
-                  <dt className="sr-only">Taken</dt>
-                  <dd className="font-semibold">{dateLabel}</dd>
-                  <dd className="text-muted-foreground">{timeLabel}</dd>
-                </div>
-              </div>
-              <div className="flex items-start gap-3">
-                <Images aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-                <div>
-                  <dt className="sr-only">Photos</dt>
-                  <dd>
-                    {data.photoCount} photo{data.photoCount === 1 ? "" : "s"} · {data.templateName} template
-                  </dd>
-                </div>
-              </div>
-              {data.replay.length > 0 && (
-                <div className="flex items-start gap-3">
-                  <Clapperboard aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-                  <dd>Includes Memory Replay ({data.replay.length} clip{data.replay.length === 1 ? "" : "s"})</dd>
-                </div>
-              )}
-              {views > 0 && (
-                <div className="flex items-start gap-3">
-                  <Eye aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-                  <dd>
-                    Viewed {views} time{views === 1 ? "" : "s"}
-                    {scans ? ` · ${scans} QR scan${scans === 1 ? "" : "s"}` : ""}
-                  </dd>
-                </div>
-              )}
-              {data.isOwner && data.visibility === "private" && (
-                <div className="flex items-start gap-3">
-                  <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-                  <dd>Private: only you can see this page.</dd>
-                </div>
-              )}
-            </dl>
-
-            {data.allowDownload && data.strip && (
-              <div className="mt-6 flex flex-col gap-2">
-                <Button asChild className="h-12 rounded-full text-base">
-                  <a href={data.strip.downloadUrl}>
-                    <Download aria-hidden="true" /> Download original (PNG)
-                  </a>
-                </Button>
-                <Button variant="outline" className="h-12 rounded-full" onClick={downloadJpg} disabled={jpgBusy}>
-                  {jpgBusy ? <Loader2 aria-hidden="true" className="animate-spin" /> : <Download aria-hidden="true" />}
-                  Download as JPG
-                </Button>
-              </div>
-            )}
-            <Button variant="ghost" className="mt-2 h-12 w-full rounded-full" onClick={share}>
-              {copied ? <Check aria-hidden="true" /> : <Share2 aria-hidden="true" />}
-              {copied ? "Link copied" : "Share this memory"}
-            </Button>
-          </section>
-
-          {qr && (
-            <section className="flex items-center gap-4 rounded-3xl border border-border bg-card p-5" aria-label="QR code">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={qr} alt="QR code for this memory" className="size-28 rounded-xl bg-white p-1" />
-              <div className="text-sm">
-                <p className="font-semibold">Open on another device</p>
-                <p className="mt-1 text-muted-foreground">Scan this, or the QR printed on the strip.</p>
-                <p className="mt-2 inline-flex items-center gap-1 font-mono text-xs text-muted-foreground">
-                  <Link2 aria-hidden="true" className="size-3" /> /m/{data.slug}
-                </p>
-              </div>
-            </section>
+          {live && view === "live" && (
+            <p className="mt-3 text-center text-xs text-muted-foreground">Every photo plays the moments before the click, in the strip&apos;s own layout.</p>
           )}
+        </section>
+
+        <aside aria-labelledby="dl-title" className="lg:pt-24">
+          <section className="rounded-3xl border border-border bg-card p-5 sm:p-6">
+            <h2 id="dl-title" className="font-heading text-xl font-bold">
+              Download
+            </h2>
+            {!data.allowDownload ? (
+              <p className="mt-2 text-sm text-muted-foreground">The owner turned off downloads for this memory. You can still view it here.</p>
+            ) : (
+              <>
+                {!online && (
+                  <p className="mt-3 flex items-center gap-2 rounded-xl bg-muted px-3 py-2 text-sm" role="status">
+                    <WifiOff aria-hidden="true" className="size-4 shrink-0" /> You&apos;re offline. Downloads need internet.
+                  </p>
+                )}
+                <div className="mt-4 flex flex-col gap-2">
+                  {live && canRecordVideo && (
+                    <Button
+                      className="h-12 justify-start rounded-full bg-brand px-5 text-base text-brand-foreground hover:bg-brand/90"
+                      onClick={downloadVideo}
+                      disabled={videoProgress !== null || !online}
+                    >
+                      {videoProgress !== null ? <Loader2 aria-hidden="true" className="animate-spin" /> : <Clapperboard aria-hidden="true" />}
+                      {videoProgress !== null ? `Making video… ${Math.round(videoProgress * 100)}%` : "Live strip video"}
+                    </Button>
+                  )}
+                  {data.strip && (
+                    <Button asChild={online} className="h-12 justify-start rounded-full px-5 text-base" disabled={!online}>
+                      {online ? (
+                        <a href={data.strip.downloadUrl}>
+                          <Download aria-hidden="true" /> Photo strip (PNG)
+                        </a>
+                      ) : (
+                        <span>
+                          <Download aria-hidden="true" /> Photo strip (PNG)
+                        </span>
+                      )}
+                    </Button>
+                  )}
+                  {data.strip && (
+                    <Button variant="outline" className="h-12 justify-start rounded-full px-5" onClick={downloadJpg} disabled={jpgBusy || !online}>
+                      {jpgBusy ? <Loader2 aria-hidden="true" className="animate-spin" /> : <FileImage aria-hidden="true" />}
+                      Photo strip (JPG)
+                    </Button>
+                  )}
+                </div>
+                {videoProgress !== null && (
+                  <div className="mt-3" role="status">
+                    <div className="h-2 overflow-hidden rounded-full bg-muted">
+                      <div className="h-full rounded-full bg-brand transition-[width]" style={{ width: `${videoProgress * 100}%` }} />
+                    </div>
+                    <p className="mt-1.5 text-xs text-muted-foreground">Recording the replay in real time (about {replaySeconds} seconds). Keep this page open.</p>
+                  </div>
+                )}
+
+                {data.photos.length > 0 && (
+                  <details className="group mt-5 border-t border-border pt-4">
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg py-1 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+                      <span className="inline-flex items-center gap-2">
+                        <Images aria-hidden="true" className="size-4" /> Original photos ({data.photos.length})
+                      </span>
+                      <ChevronDown aria-hidden="true" className="size-4 transition-transform group-open:rotate-180" />
+                    </summary>
+                    <ul className="mt-3 grid grid-cols-3 gap-2">
+                      {data.photos.map((p) => (
+                        <li key={p.position}>
+                          <a
+                            href={p.downloadUrl}
+                            className="group/photo relative block overflow-hidden rounded-xl bg-muted"
+                            aria-label={`Download photo ${p.position + 1}`}
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={p.url} alt="" loading="lazy" className="aspect-square w-full object-cover" />
+                            <span className="absolute bottom-1 right-1 grid size-8 place-items-center rounded-full bg-black/60 text-white">
+                              <Download aria-hidden="true" className="size-4" />
+                            </span>
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
+              </>
+            )}
+          </section>
         </aside>
       </main>
+
+      <footer className="border-t border-border py-5 text-center text-xs text-muted-foreground">
+        Made with{" "}
+        <Link href="/" className="font-semibold text-foreground underline-offset-4 hover:underline">
+          POTOBOT
+        </Link>
+      </footer>
     </div>
   );
 }

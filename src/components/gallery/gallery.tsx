@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { PAGE_GUTTER } from "@/components/site/page-gutter";
+import { useOnline } from "@/hooks/use-online";
 import { SiteHeader } from "@/components/site/site-header";
 import {
   AlertDialog,
@@ -73,6 +74,14 @@ export function Gallery() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (!loading && user) void load();
   }, [loading, user, load]);
+
+  // reload by itself when the connection comes back after a failed load
+  const online = useOnline();
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (online && error && user) void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [online]);
 
   async function setVisibility(item: Item, visibility: Item["visibility"]) {
     const supabase = getSupabaseBrowser();
@@ -166,7 +175,19 @@ export function Gallery() {
               }
             />
           ) : error ? (
-            <EmptyState title="Couldn't load your gallery" body={error} action={<Button onClick={() => void load()} className="h-12 rounded-full px-6">Try again</Button>} />
+            <EmptyState
+              title={online ? "Couldn't load your gallery" : "You're offline"}
+              body={
+                online
+                  ? "Something went wrong while loading your strips. Your saved strips are safe. Please try again."
+                  : "Your gallery needs internet. It will load again as soon as you're back online."
+              }
+              action={
+                <Button onClick={() => void load()} disabled={!online} className="h-12 rounded-full px-6">
+                  Try again
+                </Button>
+              }
+            />
           ) : items && items.length === 0 ? (
             <EmptyState
               title="No saved strips yet"

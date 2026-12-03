@@ -93,6 +93,8 @@ export function shutterSound() {
 
 export function vibrate(pattern: number | number[]) {
   try {
+    // browsers refuse (and log an error) until the person has tapped the page
+    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
     navigator.vibrate?.(pattern);
   } catch {
     /* unsupported */

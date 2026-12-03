@@ -20,6 +20,8 @@ type Props = {
   onLiveChange: (fn: (d: Design) => Design) => void;
   /** call once when a gesture starts, to record undo history */
   onGestureStart: () => void;
+  /** remove a sticker (with an Undo option) */
+  onRemoveSticker?: (id: string) => void;
   interactive?: boolean;
   className?: string;
 };
@@ -35,6 +37,7 @@ export function StudioCanvas({
   onSelect,
   onLiveChange,
   onGestureStart,
+  onRemoveSticker,
   interactive = true,
   className,
 }: Props) {
@@ -166,6 +169,13 @@ export function StudioCanvas({
     gesture.current = null;
   }
 
+  function removeSticker(id: string) {
+    if (onRemoveSticker) return onRemoveSticker(id);
+    onGestureStart();
+    onLiveChange((d) => ({ ...d, stickers: d.stickers.filter((x) => x.id !== id) }));
+    onSelect(null);
+  }
+
   function onStickerKey(e: React.KeyboardEvent, s: StickerItem) {
     const step = e.shiftKey ? 0.05 : 0.01;
     let patch: Partial<StickerItem> | null = null;
@@ -179,9 +189,7 @@ export function StudioCanvas({
     if (e.key === "[") patch = { rotation: s.rotation - 5 };
     if (e.key === "Delete" || e.key === "Backspace") {
       e.preventDefault();
-      onGestureStart();
-      onLiveChange((d) => ({ ...d, stickers: d.stickers.filter((x) => x.id !== s.id) }));
-      onSelect(null);
+      removeSticker(s.id);
       return;
     }
     if (patch) {
@@ -277,11 +285,7 @@ export function StudioCanvas({
                         type="button"
                         aria-label="Delete sticker"
                         onPointerDown={(e) => e.stopPropagation()}
-                        onClick={() => {
-                          onGestureStart();
-                          onLiveChange((d) => ({ ...d, stickers: d.stickers.filter((x) => x.id !== s.id) }));
-                          onSelect(null);
-                        }}
+                        onClick={() => removeSticker(s.id)}
                         className="absolute -right-4 -top-4 grid size-8 place-items-center rounded-full bg-brand text-white shadow-md"
                       >
                         <Trash2 aria-hidden="true" className="size-4" />

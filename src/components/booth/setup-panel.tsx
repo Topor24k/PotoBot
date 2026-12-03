@@ -2,9 +2,11 @@
 
 import { Clapperboard, Info, Mic } from "lucide-react";
 import { useId, useState, useSyncExternalStore } from "react";
+import { LayoutThumb } from "@/components/strip/layout-thumb";
 import { Switch } from "@/components/ui/switch";
 import type { BoothSettings, CaptureMode, TimerSeconds } from "@/lib/booth/types";
 import { isRecordingSupported } from "@/lib/media";
+import { boothLayoutId, LAYOUTS } from "@/lib/render/layouts";
 import { cn } from "@/lib/utils";
 
 const noopSubscribe = () => () => {};
@@ -18,7 +20,7 @@ function Segmented<T extends string | number>({
 }: {
   label: string;
   value: T;
-  options: { value: T; label: string }[];
+  options: { value: T; label: string; ariaLabel?: string }[];
   onChange: (v: T) => void;
   className?: string;
 }) {
@@ -35,6 +37,7 @@ function Segmented<T extends string | number>({
             type="button"
             role="radio"
             aria-checked={value === o.value}
+            aria-label={o.ariaLabel}
             onClick={() => onChange(o.value)}
             className={cn(
               "h-10 min-w-0 flex-1 rounded-full px-1 text-sm font-semibold transition-colors sm:px-3",
@@ -49,6 +52,7 @@ function Segmented<T extends string | number>({
   );
 }
 
+/** Everything that can be set before shooting. Lives in a sheet so the camera keeps the screen. */
 export function SetupPanel({
   settings,
   onChange,
@@ -61,26 +65,66 @@ export function SetupPanel({
   const audioId = useId();
   const soundId = useId();
   const mirrorId = useId();
+  const layoutLabel = useId();
   // Server render assumes support; the client corrects it after hydration.
   const canRecord = useSyncExternalStore(noopSubscribe, isRecordingSupported, () => true);
+  const layouts = LAYOUTS.filter((l) => l.count === settings.count);
+  const layoutId = boothLayoutId(settings.count, settings.layoutId);
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-5">
       <Segmented
         label="Number of photos"
         value={settings.count}
         onChange={(count) => onChange({ count })}
-        options={[1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ value: n, label: String(n) }))}
+        options={[1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ value: n, label: String(n), ariaLabel: `${n} photo${n > 1 ? "s" : ""}` }))}
       />
+
+      {layouts.length > 1 && (
+        <div>
+          <p id={layoutLabel} className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+            Layout
+          </p>
+          <div role="radiogroup" aria-labelledby={layoutLabel} className="grid grid-cols-2 gap-2">
+            {layouts.map((l) => (
+              <button
+                key={l.id}
+                type="button"
+                role="radio"
+                aria-checked={layoutId === l.id}
+                onClick={() => onChange({ layoutId: l.id })}
+                className={cn(
+                  "flex items-center gap-3 rounded-xl border p-2 text-left transition-colors",
+                  layoutId === l.id ? "border-foreground bg-foreground/5 ring-1 ring-foreground" : "border-border hover:border-foreground/40",
+                )}
+              >
+                <span className="grid size-12 shrink-0 place-items-center">
+                  <LayoutThumb def={l} size={46} />
+                </span>
+                <span className="min-w-0 text-sm font-semibold leading-tight">
+                  {l.name}
+                  <span className="block text-xs font-normal text-muted-foreground">
+                    {l.aspect < 1 ? "Tall photos" : l.aspect > 1 ? "Wide photos" : "Square photos"}
+                  </span>
+                </span>
+              </button>
+            ))}
+          </div>
+          <p className="mt-2 text-xs text-muted-foreground">
+            The frame on the camera shows what lands in each photo. Tall photos fit more people when your phone is upright.
+          </p>
+        </div>
+      )}
+
       <div className="grid grid-cols-2 gap-3">
         <Segmented<TimerSeconds>
           label="Timer"
           value={settings.timer}
           onChange={(timer) => onChange({ timer })}
           options={[
-            { value: 5, label: "5s" },
-            { value: 10, label: "10s" },
-            { value: 15, label: "15s" },
+            { value: 5, label: "5s", ariaLabel: "5 seconds" },
+            { value: 10, label: "10s", ariaLabel: "10 seconds" },
+            { value: 15, label: "15s", ariaLabel: "15 seconds" },
           ]}
         />
         <Segmented<CaptureMode>
@@ -93,7 +137,7 @@ export function SetupPanel({
           ]}
         />
       </div>
-      <p className="-mt-2 text-xs text-muted-foreground">
+      <p className="-mt-3 text-xs text-muted-foreground">
         {settings.mode === "auto"
           ? "Auto: the next countdown starts by itself after each photo."
           : "Manual: tap the shutter to start the countdown for each photo."}
@@ -113,7 +157,7 @@ export function SetupPanel({
             onClick={() => setShowInfo((v) => !v)}
             aria-expanded={showInfo}
             aria-controls={`${replayId}-info`}
-            className="grid size-9 place-items-center rounded-full text-muted-foreground hover:bg-white/5"
+            className="grid size-11 place-items-center rounded-full text-muted-foreground hover:bg-white/5"
           >
             <Info aria-hidden="true" className="size-4" />
             <span className="sr-only">About Memory Replay</span>
@@ -128,8 +172,8 @@ export function SetupPanel({
         {showInfo && (
           <p id={`${replayId}-info`} className="mt-3 text-xs leading-relaxed text-muted-foreground">
             When on, POTOBOT records a short video clip during the last seconds of each countdown and stops right after
-            the photo. Nothing is recorded between photos, and a red REC light shows while recording. Clips stay on
-            this device unless you choose to save your strip online.
+            the photo. Nothing is recorded between photos, and a red REC light shows while recording. When someone scans
+            your strip&apos;s QR code, the clips play inside your layout. Clips stay on this device unless you save online.
           </p>
         )}
         {settings.recordReplay && (
@@ -143,23 +187,24 @@ export function SetupPanel({
         )}
       </div>
 
-      <div className="flex flex-wrap gap-x-6 gap-y-3">
-        <div className="flex items-center gap-2.5">
-          <Switch id={soundId} checked={settings.sound} onCheckedChange={(v) => onChange({ sound: v })} />
+      <div className="flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-3">
           <label htmlFor={soundId} className="text-sm">
             Beeps &amp; shutter sound
           </label>
+          <Switch id={soundId} checked={settings.sound} onCheckedChange={(v) => onChange({ sound: v })} />
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center justify-between gap-3">
+          <label htmlFor={mirrorId} className="text-sm">
+            Mirror selfie camera
+            {settings.facing !== "user" && <span className="block text-xs text-muted-foreground">Only for the front camera</span>}
+          </label>
           <Switch
             id={mirrorId}
             checked={settings.mirror}
             disabled={settings.facing !== "user"}
             onCheckedChange={(v) => onChange({ mirror: v })}
           />
-          <label htmlFor={mirrorId} className="text-sm">
-            Mirror selfie camera
-          </label>
         </div>
       </div>
     </div>

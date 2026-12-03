@@ -30,6 +30,8 @@ export type BoothSettings = {
   recordReplay: boolean;
   replayAudio: boolean;
   sound: boolean;
+  /** Strip layout picked in the booth (null = the default for the photo count). */
+  layoutId: string | null;
 };
 
 export type SavedInfo = {

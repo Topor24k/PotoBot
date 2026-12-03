@@ -6,7 +6,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Button } from "@/components/ui/button";
 import type { Shot } from "@/lib/booth/types";
 import { cn } from "@/lib/utils";
-import { cameraErrorMessage, type CameraStatus } from "./use-camera";
+import { cameraErrorMessage, type CameraStatus, type ZoomStop } from "./use-camera";
 
 /* ---------- Countdown ---------- */
 export function Countdown({ value, total, label }: { value: number | null; total: number; label: string }) {
@@ -53,53 +53,51 @@ export function Countdown({ value, total, label }: { value: number | null; total
   );
 }
 
-/* ---------- Framing guide (shows the crop of the default layout) ---------- */
+/* ---------- Framing guide (the part of the camera image that lands in the strip) ---------- */
 export function FramingGuide({
   stage,
   video,
   aspect,
   visible,
+  hint,
 }: {
   stage: { w: number; h: number };
   video: { w: number; h: number };
   aspect: number;
   visible: boolean;
+  hint?: string;
 }) {
   if (!visible || !stage.w || !video.w) return null;
-  const scale = Math.max(stage.w / video.w, stage.h / video.h);
-  const dispW = video.w * scale;
-  const dispH = video.h * scale;
-  const offX = (stage.w - dispW) / 2;
-  const offY = (stage.h - dispH) / 2;
+  // The preview shows the whole camera image (object-contain), like a phone camera app.
+  const scale = Math.min(stage.w / video.w, stage.h / video.h);
+  const offX = (stage.w - video.w * scale) / 2;
+  const offY = (stage.h - video.h * scale) / 2;
   let cw = video.w;
   let ch = cw / aspect;
   if (ch > video.h) {
     ch = video.h;
     cw = ch * aspect;
   }
-  let x = offX + ((video.w - cw) / 2) * scale;
-  let y = offY + ((video.h - ch) / 2) * scale;
-  let w = cw * scale;
-  let h = ch * scale;
-  // keep inside the stage with a little breathing room
-  const inset = 8;
-  const x2 = Math.min(stage.w - inset, x + w);
-  const y2 = Math.min(stage.h - inset, y + h);
-  x = Math.max(inset, x);
-  y = Math.max(inset, y);
-  w = x2 - x;
-  h = y2 - y;
+  const x = offX + ((video.w - cw) / 2) * scale;
+  const y = offY + ((video.h - ch) / 2) * scale;
+  const w = cw * scale;
+  const h = ch * scale;
   const corner = "absolute size-6 border-white";
   return (
     <div
-      className="pointer-events-none absolute rounded-xl transition-all duration-300"
-      style={{ left: x, top: y, width: w, height: h, boxShadow: "0 0 0 9999px rgb(0 0 0 / 0.38)" }}
+      className="pointer-events-none absolute transition-all duration-300 motion-reduce:transition-none"
+      style={{ left: x, top: y, width: w, height: h, boxShadow: "0 0 0 9999px rgb(0 0 0 / 0.42)" }}
       aria-hidden="true"
     >
-      <span className={cn(corner, "left-0 top-0 rounded-tl-xl border-l-[3px] border-t-[3px]")} />
-      <span className={cn(corner, "right-0 top-0 rounded-tr-xl border-r-[3px] border-t-[3px]")} />
-      <span className={cn(corner, "bottom-0 left-0 rounded-bl-xl border-b-[3px] border-l-[3px]")} />
-      <span className={cn(corner, "bottom-0 right-0 rounded-br-xl border-b-[3px] border-r-[3px]")} />
+      <span className={cn(corner, "left-0 top-0 rounded-tl-lg border-l-[3px] border-t-[3px]")} />
+      <span className={cn(corner, "right-0 top-0 rounded-tr-lg border-r-[3px] border-t-[3px]")} />
+      <span className={cn(corner, "bottom-0 left-0 rounded-bl-lg border-b-[3px] border-l-[3px]")} />
+      <span className={cn(corner, "bottom-0 right-0 rounded-br-lg border-b-[3px] border-r-[3px]")} />
+      {hint && (
+        <span className="absolute inset-x-0 top-2 mx-auto w-max max-w-full truncate rounded-full bg-black/55 short:top-14 px-3 py-1 text-center text-[11px] font-semibold text-white/90">
+          {hint}
+        </span>
+      )}
     </div>
   );
 }
@@ -275,5 +273,189 @@ export function ReviewGrid({
         </ul>
       </div>
     </div>
+  );
+}
+
+/* ---------- Phone-camera style controls ---------- */
+
+/** Big round shutter button. */
+export function Shutter({
+  onClick,
+  disabled,
+  label,
+  busy = false,
+  className,
+}: {
+  onClick: () => void;
+  disabled?: boolean;
+  label: string;
+  /** countdown running: shows a muted inner circle */
+  busy?: boolean;
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={label}
+      className={cn(
+        "group relative grid size-[4.75rem] shrink-0 place-items-center rounded-full border-[5px] border-white transition-transform motion-reduce:transition-none",
+        "focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-lavender focus-visible:ring-offset-2 focus-visible:ring-offset-black",
+        disabled ? "opacity-50" : "hover:scale-105 active:scale-95",
+        className,
+      )}
+    >
+      <span
+        className={cn(
+          "size-[3.6rem] rounded-full transition-all duration-200 motion-reduce:transition-none",
+          busy ? "scale-75 bg-white/35" : "bg-brand group-active:scale-90",
+        )}
+      />
+    </button>
+  );
+}
+
+/** Lens / zoom chips (.5, 1×, 2) floating over the viewfinder. */
+export function ZoomChips({ stops, onSelect, className }: { stops: ZoomStop[]; onSelect: (stop: ZoomStop) => void; className?: string }) {
+  if (!stops.length) return null;
+  return (
+    <div role="radiogroup" aria-label="Zoom" className={cn("flex items-center gap-1 rounded-full bg-black/45 p-1 backdrop-blur", className)}>
+      {stops.map((s) => (
+        <button
+          key={s.key}
+          type="button"
+          role="radio"
+          aria-checked={s.active}
+          aria-label={s.ariaLabel}
+          onClick={() => onSelect(s)}
+          className={cn(
+            "grid h-9 min-w-9 place-items-center rounded-full px-1.5 font-mono text-xs font-bold tabular-nums transition-colors",
+            s.active ? "bg-black/70 text-[#ffd60a]" : "text-white hover:bg-white/10",
+          )}
+        >
+          {s.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Photo-count picker, like the mode carousel above a phone camera's shutter. */
+export function CountPicker({ value, onChange, className }: { value: number; onChange: (n: number) => void; className?: string }) {
+  return (
+    <div className={cn("flex flex-col items-center gap-1", className)}>
+      <div role="radiogroup" aria-label="Number of photos" className="flex items-center gap-0.5">
+        {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+          <button
+            key={n}
+            type="button"
+            role="radio"
+            aria-checked={value === n}
+            aria-label={`${n} photo${n > 1 ? "s" : ""}`}
+            onClick={() => onChange(n)}
+            className={cn(
+              "grid size-10 place-items-center rounded-full font-mono text-sm font-bold tabular-nums transition-colors",
+              value === n ? "bg-white/15 text-[#ffd60a]" : "text-white/70 hover:text-white",
+            )}
+          >
+            {n}
+          </button>
+        ))}
+      </div>
+      <p className="text-[11px] font-semibold uppercase tracking-[0.25em] text-white/60" aria-hidden="true">
+        {value === 1 ? "Photo" : "Photos"}
+      </p>
+    </div>
+  );
+}
+
+/** Round icon button with a small caption under it (flip camera, retake…). */
+export function RoundAction({
+  icon: Icon,
+  label,
+  onClick,
+  disabled,
+  hideLabel = false,
+  className,
+}: {
+  icon: typeof Camera;
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  hideLabel?: boolean;
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={hideLabel ? label : undefined}
+      className={cn("flex w-16 flex-col items-center gap-1 text-white disabled:opacity-40", className)}
+    >
+      <span className="grid size-12 place-items-center rounded-full bg-white/12 transition-colors hover:bg-white/20">
+        <Icon aria-hidden="true" className="size-5" />
+      </span>
+      {!hideLabel && <span className="text-[11px] font-semibold leading-tight">{label}</span>}
+    </button>
+  );
+}
+
+/** Square "gallery" slot left of the shutter: upload photos from the device. */
+export function UploadButton({
+  onFiles,
+  busy,
+  maxPhotos,
+  className,
+}: {
+  onFiles: (files: File[]) => void;
+  busy: boolean;
+  maxPhotos: number;
+  className?: string;
+}) {
+  const ref = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => ref.current?.click()}
+        disabled={busy}
+        aria-label={`Use photos from your device (up to ${maxPhotos})`}
+        title="Use photos from your device"
+        className={cn(
+          "grid size-12 place-items-center rounded-xl border-2 border-white/80 text-white transition-colors hover:bg-white/10 disabled:opacity-50",
+          className,
+        )}
+      >
+        {busy ? <Loader2 aria-hidden="true" className="size-5 animate-spin" /> : <ImageUp aria-hidden="true" className="size-5" />}
+      </button>
+      <input
+        ref={ref}
+        type="file"
+        accept="image/*"
+        multiple
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={(e) => {
+          const files = Array.from(e.target.files ?? []);
+          e.target.value = "";
+          if (files.length) onFiles(files);
+        }}
+      />
+    </>
+  );
+}
+
+/** Small square thumbnail of the latest photo (left of the shutter while shooting). */
+export function LastShotThumb({ shot, className }: { shot: Shot | null | undefined; className?: string }) {
+  return (
+    <span className={cn("grid size-12 shrink-0 place-items-center overflow-hidden rounded-xl border-2 border-white/30 bg-white/5", className)} aria-hidden="true">
+      {shot && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={shot.url} alt="" className="size-full object-cover" />
+      )}
+    </span>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { create } from "zustand";
+import { boothLayoutId } from "@/lib/render/layouts";
 import { designFromTemplate } from "@/lib/render/templates";
 import type { Design, PhotoSource } from "@/lib/render/types";
 import { idbDel, idbGet, idbSet } from "./idb";
@@ -18,6 +19,7 @@ export const DEFAULT_SETTINGS: BoothSettings = {
   recordReplay: false,
   replayAudio: false,
   sound: true,
+  layoutId: null,
 };
 
 type StoredClip = Omit<Clip, "url">;
@@ -149,10 +151,10 @@ export const useBooth = create<BoothState>((set, get) => ({
   },
 
   ensureDesign: () => {
-    const { design, shots } = get();
+    const { design, shots, settings } = get();
     if (design) return design;
     if (!shots.length) return null;
-    const d = designFromTemplate("minimal", shots.length);
+    const d = designFromTemplate("minimal", shots.length, { layoutId: boothLayoutId(shots.length, settings.layoutId) });
     set({ design: d });
     return d;
   },

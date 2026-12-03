@@ -15,6 +15,7 @@ import {
   QrCode,
   RefreshCw,
   Share2,
+  WifiOff,
 } from "lucide-react";
 import { motion, useMotionValue, useReducedMotion, useSpring, useTransform } from "motion/react";
 import Link from "next/link";
@@ -25,6 +26,7 @@ import { LogoMark } from "@/components/brand/logo";
 import { ChoiceGrid, PanelSection, SliderRow, ToggleRow } from "@/components/studio/controls";
 import { useShotSources } from "@/components/studio/use-shot-sources";
 import { Button } from "@/components/ui/button";
+import { useOnline } from "@/hooks/use-online";
 import { useBooth } from "@/lib/booth/store";
 import { AuthRequiredError, saveCreation } from "@/lib/creations";
 import { downloadBlob, formatBytes } from "@/lib/media";
@@ -90,6 +92,7 @@ export function ExportView() {
   const [visibility, setVisibility] = useState<"unlisted" | "private">(saved?.visibility ?? "unlisted");
   const { user, loading: userLoading, isAnonymous } = useUser();
   const guestSaving = useGuestSaving();
+  const online = useOnline();
   /** No session and this project doesn't allow guest saves: send people to sign in first. */
   const needsSignIn = !userLoading && !user && guestSaving === false;
   const [includePhotos, setIncludePhotos] = useState(true);
@@ -393,7 +396,7 @@ export function ExportView() {
                 {stale && (
                   <div className="rounded-2xl border border-brand/40 bg-brand-soft p-4 text-sm">
                     <p>You changed the design after saving. Update the online copy so the QR shows the latest version.</p>
-                    <Button onClick={save} disabled={busy !== null} className="mt-3 h-11 rounded-full">
+                    <Button onClick={save} disabled={busy !== null || !online} className="mt-3 h-11 rounded-full">
                       {busy === "save" ? <Loader2 aria-hidden="true" className="animate-spin" /> : <RefreshCw aria-hidden="true" />}
                       Update online copy
                     </Button>
@@ -413,7 +416,20 @@ export function ExportView() {
                   ]}
                 />
                 <ToggleRow label="Include original photos" hint="Visitors can view and download each photo" checked={includePhotos} onChange={setIncludePhotos} />
-                {hasClips && <ToggleRow label="Include Memory Replay" hint="Upload the clips you recorded" checked={includeReplay} onChange={setIncludeReplay} />}
+                {hasClips && (
+                  <ToggleRow
+                    label="Include Memory Replay"
+                    hint="When the QR is scanned, your clips play inside the strip's layout"
+                    checked={includeReplay}
+                    onChange={setIncludeReplay}
+                  />
+                )}
+                {!online && (
+                  <p className="flex items-start gap-2 rounded-2xl bg-muted p-3 text-sm" role="status">
+                    <WifiOff aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+                    You&apos;re offline. Connect to the internet to save online and get your QR. You can still download your strip below.
+                  </p>
+                )}
                 {needsSignIn ? (
                   <Button asChild className="h-14 rounded-full bg-brand text-base font-semibold text-brand-foreground hover:bg-brand/90">
                     <Link href="/login?next=/export">
@@ -421,7 +437,7 @@ export function ExportView() {
                     </Link>
                   </Button>
                 ) : (
-                  <Button onClick={save} disabled={!ready || busy !== null} className="h-14 rounded-full bg-brand text-base font-semibold text-brand-foreground hover:bg-brand/90">
+                  <Button onClick={save} disabled={!ready || busy !== null || !online} className="h-14 rounded-full bg-brand text-base font-semibold text-brand-foreground hover:bg-brand/90">
                     {busy === "save" ? <Loader2 aria-hidden="true" className="animate-spin" /> : <CloudUpload aria-hidden="true" />}
                     Save &amp; generate QR
                   </Button>

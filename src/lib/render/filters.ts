@@ -84,7 +84,7 @@ export function getFilter(id: string): FilterDef {
   return FILTERS.find((f) => f.id === id) ?? FILTERS[0];
 }
 
-function applyMatrix(data: Uint8ClampedArray, m: Matrix) {
+export function applyMatrix(data: Uint8ClampedArray, m: Matrix) {
   const [a, b, c, , e, f, g, h, , j, k, l, mm, , o] = m;
   for (let i = 0; i < data.length; i += 4) {
     const r = data[i], gg = data[i + 1], bb = data[i + 2];
