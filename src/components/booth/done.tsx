@@ -172,10 +172,8 @@ export function BoothDone() {
     if (phase === "thanks" && (uploadState === "done" || uploadState === "unavailable")) reset();
   }, [phase, uploadState, reset]);
 
-  useEffect(() => () => void (kept && URL.revokeObjectURL(kept.url)), [kept]);
-
   const finish = (photo: FinalPhoto) => {
-    setKept({ ...photo, url: URL.createObjectURL(photo.blob) });
+    setKept(photo);
     window.scrollTo({ top: 0 });
   };
 
@@ -207,18 +205,10 @@ export function BoothDone() {
     return (
       <main id="main" className="bg-festive sparkles flex min-h-svh flex-1 flex-col items-center justify-center gap-6 px-6 py-10 text-center">
         <LogoMark className="size-12" />
-        <div>
-          <p className="text-sm font-semibold uppercase tracking-[0.3em] text-brand">Paskong Benby</p>
-          <h1 className="text-gold-glow mt-2 text-5xl font-bold tracking-tight sm:text-6xl">
-            Salamat<span className="text-brand">!</span>
-          </h1>
-          <p className="mx-auto mt-3 max-w-sm text-lg text-muted-foreground">Thank you for celebrating with us. Your photo is on your phone.</p>
-        </div>
-        {kept && <img src={kept.url} alt="Your BenbyBooth photo" className="max-h-[32svh] w-auto rounded-md shadow-[0_20px_50px_-15px_rgb(0_0_0/0.8)]" />}
+        <h1 className="text-gold-glow text-5xl font-bold tracking-tight sm:text-6xl">Thank you</h1>
         <UploadStatus state={uploadState} onRetry={retryUpload} />
-        <p className="text-sm text-muted-foreground">
-          {settled ? "You can close this page now." : "Please keep this page open until your photo is saved to the album."}
-        </p>
+        {/* only while the album still needs this page */}
+        {!settled && <p className="text-sm text-muted-foreground">Please keep this page open until your photo is saved to the album.</p>}
         <div className="flex flex-col items-center gap-2">
           <Button variant="ghost" onClick={() => download(kept, false)} className="h-11 rounded-full px-5 text-sm hover:bg-white/10">
             <Download aria-hidden="true" /> Didn&apos;t save? Download again

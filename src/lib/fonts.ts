@@ -6,7 +6,7 @@ export const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["
 export const playfair = Playfair_Display({
   variable: "--font-playfair",
   subsets: ["latin"],
-  weight: ["500", "600", "700", "800"],
+  weight: ["400", "500", "600", "700", "800"],
   style: ["normal", "italic"],
 });
 

@@ -48,6 +48,22 @@
   --ease-studio: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/*
+ * Editorial palette, for the kiosk screen: ivory paper, burgundy, a little champagne gold.
+ * Contrast on ivory: charcoal 15:1, burgundy 7.5:1, taupe 5.8:1 (text).
+ * Champagne is for hairlines and ornaments only (2:1 on ivory); on burgundy it may carry large text (3.9:1).
+ */
+@theme {
+  --color-ivory: #f4f0e7;
+  --color-sand: #e5d9c8;
+  --color-burgundy: #8a2936;
+  --color-champagne: #c6ad70;
+  --color-charcoal: #211d1b;
+  --color-taupe: #6a5f58;
+  /* a printed frame lying on paper */
+  --shadow-print: 0 24px 32px -22px rgb(33 29 27 / 0.55), 0 2px 5px rgb(33 29 27 / 0.08);
+}
+
 :root,
 .dark {
   --background: #0c0e24;
@@ -163,16 +179,6 @@
   }
 }
 
-@keyframes float-y {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0) rotate(var(--r, 0deg));
-  }
-  50% {
-    transform: translate3d(0, -12px, 0) rotate(var(--r, 0deg));
-  }
-}
-
 @keyframes shutter-flash {
   0% {
     opacity: 0.95;
@@ -182,15 +188,11 @@
   }
 }
 
-.animate-float-y {
-  animation: float-y 7s var(--ease-studio, ease-in-out) infinite;
-}
 .animate-flash {
   animation: shutter-flash 420ms ease-out forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-float-y,
   .sparkles::before {
     animation: none !important;
   }
