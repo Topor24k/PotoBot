@@ -1,12 +1,8 @@
 import type { Metadata } from "next";
-import { Booth } from "@/components/booth/booth";
+import { FramePicker } from "@/components/booth/frame-picker";
 
-export const metadata: Metadata = { title: "Photobooth" };
+export const metadata: Metadata = { title: "Choose your frame" };
 
 export default function BoothPage() {
-  return (
-    <main id="main" className="flex-1">
-      <Booth />
-    </main>
-  );
+  return <FramePicker />;
 }

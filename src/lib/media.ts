@@ -1,31 +1,3 @@
-/** Pick the best MediaRecorder format this browser supports. */
-export function pickRecorderMime(): string | null {
-  if (typeof MediaRecorder === "undefined") return null;
-  const candidates = [
-    "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
-    "video/mp4;codecs=avc1",
-    "video/webm;codecs=vp9,opus",
-    "video/webm;codecs=vp8,opus",
-    "video/webm;codecs=vp9",
-    "video/webm;codecs=vp8",
-    "video/webm",
-    "video/mp4",
-  ];
-  return candidates.find((m) => MediaRecorder.isTypeSupported?.(m)) ?? "";
-}
-
-export function baseMime(mime: string) {
-  return mime.split(";")[0].trim() || "video/webm";
-}
-
-export function extForMime(mime: string) {
-  return baseMime(mime) === "video/mp4" ? "mp4" : "webm";
-}
-
-export function isRecordingSupported() {
-  return typeof window !== "undefined" && typeof MediaRecorder !== "undefined";
-}
-
 export function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -36,12 +8,6 @@ export function downloadBlob(blob: Blob, filename: string) {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 4000);
-}
-
-export function formatBytes(n: number) {
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} KB`;
-  return `${(n / 1024 / 1024).toFixed(1)} MB`;
 }
 
 /** Short shutter + beep sounds generated with WebAudio (no audio files). */

@@ -1,74 +1,80 @@
-# POTOBOT — DIY Digital Photobooth
+# BenbyBooth
 
-> Every Snap Tells a Story.
+The photobooth for **Paskong Benby** (December 11, 2026 · Omegrand Buffet & Events Place, Davao City).
 
-Scan a QR, open POTOBOT on any device, take pictures with the camera, design a photo strip,
-download it, and get a unique QR code that opens the strip's digital memory page — even from the printed copy.
-
-**Stack:** Next.js 16.5 (App Router, Cache Components) · React 19.3 · TypeScript · Tailwind CSS 4 · shadcn/ui ·
-Lucide · Motion · Three.js + React Three Fiber · Supabase (Postgres, Auth, Storage, RLS) · `qrcode`.
-
-## User journey
+An open laptop shows a big QR code. Guests line up, scan it with their own phone, and take their photo there:
 
 ```
-OPEN → SPLASH → ONBOARDING → START TAKING PICTURES → CUSTOMIZE → PREVIEW
-     → SAVE & DOWNLOAD → GENERATE QR → PRINT → SCAN → VIEW DIGITAL MEMORY
+1. Scan the QR (laptop)          →  /            kiosk screen with the QR code
+2. Choose a frame (1–4 photos)   →  /booth       the 4 event frames, photo spots outlined
+3. Camera, square (1:1) photos   →  /booth/camera  timer 5 / 7 / 10 s, 2–6 takes
+4. Pick the best takes           →  /booth/review  collage preview, Retake all or Generate
+5. Photo is generated, saved to the event album (Google Drive) automatically, downloaded to the phone
+6. Thank-you screen              →  /booth/done
 ```
 
-| Route | What it does |
-| --- | --- |
-| `/` | Animated 3D splash (once per session), 5-step onboarding (first visit), home |
-| `/booth` | Camera booth: front/rear switch, 1–8 shots, 5/10/15 s timer, auto/manual, retake one/all, optional Memory Replay. If the camera is blocked or missing, users can pick up to 8 photos from their device instead |
-| `/studio` | Customization: 12 templates, 15 layouts, 13 filters, colors/patterns, frame, decorations, captions, dates, stickers, free text, per-photo zoom/position, undo/redo, preview |
-| `/export` | Save online + QR, PNG/JPG download at Standard/High/Ultra, 2-up print sheet, print, share |
-| `/gallery` | Your saved strips: open, copy link, download, private/unlisted, delete |
-| `/m/[slug]` | Public digital memory page (QR target): strip, Memory Replay, original photos, downloads |
-| `/login` | Email + password, magic link, guest → account upgrade |
+**Stack:** Next.js 16.5 (App Router) · React 19 · TypeScript · Tailwind CSS 4 · shadcn/ui · Motion · Zustand · `qrcode`.
 
-## Setup
+## Run it
 
 ```bash
 npm install
-cp .env.example .env.local   # fill in your Supabase values
+cp .env.example .env.local   # then fill in the values
 npm run dev
 ```
 
-The app works **without** Supabase (capture, design, download). Online saving, QR codes, the gallery and memory pages need Supabase:
+Phones only allow the camera on **https://** pages (or `localhost`). Deploy to Vercel for the event, or use an HTTPS
+tunnel while testing, and set `NEXT_PUBLIC_SITE_URL` to that address so the QR opens on phones.
 
-1. Create a Supabase project.
-2. Run `supabase/migrations/20261203000000_potobot_init.sql` in the SQL editor (or `supabase db push`).
-   It creates the tables, RLS policies, the private `creations` storage bucket and its policies.
-3. **Authentication → Sign In / Providers → enable "Allow anonymous sign-ins"** so guests can save without an account
-   (recommended: enable CAPTCHA / rate limits for anonymous sign-ins).
-4. **Authentication → URL Configuration:** set the Site URL and add `https://YOUR-DOMAIN/auth/callback` to Redirect URLs.
-5. Put the URL, publishable key and secret key in `.env.local`. Set `NEXT_PUBLIC_SITE_URL` to the public URL phones will open.
+### Environment variables (Vercel → Project → Settings → Environment Variables)
 
-> Camera access requires HTTPS (or `localhost`). To test on a phone during development use an HTTPS tunnel
-> or `next dev --experimental-https`, and set `NEXT_PUBLIC_SITE_URL` to that address so QR codes resolve.
+| Name | Value |
+| --- | --- |
+| `NEXT_PUBLIC_SITE_URL` | The app's public address, e.g. `https://benbybooth.vercel.app` (no trailing slash) |
+| `DRIVE_UPLOAD_URL` | The Apps Script **Web app URL** (ends in `/exec`) |
+| `DRIVE_UPLOAD_SECRET` | The same secret text as in `Code.gs` |
 
-## How saving & privacy work
+Redeploy after changing them. Without the two Drive values the booth still works; photos just aren't saved to the album.
 
-- Photos never leave the device until **Save & generate QR** is pressed. The session is kept in IndexedDB so a refresh doesn't lose it.
-- Saving creates a `creations` row first (its random 12-character `slug` is the permanent QR id), renders the strip at 2× (600 dpi) with that QR, then uploads the strip, the original photos and replay clips to `creations/{user_id}/{creation_id}/` in a **private** bucket.
-- Row Level Security: users can only read/write their own rows and files. Visitors never query tables directly — the memory page calls the `get_memory(slug)` RPC, which returns data only for `unlisted` creations (or `private` ones to their owner), then the server signs **1-hour** URLs.
-- `unlisted` (default): anyone with the QR/link can view. `private`: only the signed-in owner.
-- Guests are Supabase anonymous users; “Keep my creations” links an email to the same account.
+## Event album (Google Drive)
 
-## Memory Replay
+Every generated photo is uploaded to one Drive folder, through a small Google Apps Script that runs as the admin.
+Works with any Google account (personal Gmail or Workspace), no Google Cloud setup.
 
-Off by default and opt-in per session. When on, a clip is recorded only during the last ≤5 s of each countdown and stops 0.7 s after the shutter (no recording between photos), with a REC indicator. Clips are uploaded only if the user keeps “Include Memory Replay” on when saving. The memory page plays them back-to-back as a compilation with a flash at each capture moment followed by the photo taken.
+1. In Google Drive, create the album folder (e.g. *Paskong Benby 2026 Photos*). Open it and copy the ID from the
+   address bar: `drive.google.com/drive/folders/`**`THIS_PART`**.
+2. Go to [script.google.com](https://script.google.com) → **New project**. Replace the code with
+   [`google-apps-script/Code.gs`](google-apps-script/Code.gs).
+3. Fill in `FOLDER_ID` and `SECRET` (any long random text, e.g. from a password generator). Save.
+4. Choose `testSetup` in the toolbar and click **Run**. Allow access to Google Drive when asked
+   (on "Google hasn't verified this app": *Advanced → Go to project*). The log shows the folder name.
+5. **Deploy → New deployment →** type **Web app**. *Execute as:* **Me**. *Who has access:* **Anyone**. Deploy and copy the
+   **Web app URL**.
+6. Put the URL in `DRIVE_UPLOAD_URL` and the secret in `DRIVE_UPLOAD_SECRET`, then redeploy the site.
 
-## Project layout
+Check: opening the Web app URL in a browser shows `{"ok":true,"service":"BenbyBooth uploader"}`.
+If you edit the script later, use **Deploy → Manage deployments → Edit → New version** so the URL stays the same.
 
+## Frames
+
+The four frames come from `PhotoBoothTemplate/` (PNG files with see-through photo holes). The originals are large
+(84 MB), so the app uses web-sized copies in `public/frames/`, and the photo spots are measured automatically from
+the see-through areas. After changing a template, rebuild them:
+
+```bash
+npm run frames
 ```
-src/app/                 routes (proxy.ts refreshes Supabase sessions)
-src/components/booth     camera, countdown, recorder, review
-src/components/studio    canvas editor + panels
-src/components/three     R3F scene + CSS-3D fallback
-src/lib/render           layouts, templates, filters, stickers, decorations, strip renderer
-src/lib/booth            session store (zustand) + IndexedDB persistence
-src/lib/supabase         browser/server/admin clients
-supabase/migrations      schema, RLS, storage policies, RPCs
-```
 
-Reduced motion and low-power devices get a lightweight CSS-3D scene instead of WebGL.
+Each template must have a different number of photo holes (1–4). The originals are git-ignored; remove the
+`/PhotoBoothTemplate/` line from `.gitignore` to commit them.
+
+## How it works
+
+- Photos are square (1:1): the camera shows and saves the middle square of the picture, so they fit each frame spot.
+- Takes: guests choose 2–6 (never fewer than the frame's photos), then tap the best ones into the frame.
+- The finished photo is made on the phone (JPEG, 2400 px tall) and sent to `/api/upload`, which forwards it to the
+  Apps Script. The script URL and secret never reach the browser.
+- The session (frame, takes, finished photo) is kept on the phone in IndexedDB, so a reload doesn't lose it,
+  and it is cleared on the thank-you screen once the album has the photo.
+- If the upload fails it retries, waits for the connection when offline, and offers *Try again*. The download
+  never waits for the upload.

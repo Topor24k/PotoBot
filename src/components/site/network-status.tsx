@@ -15,7 +15,7 @@ export function NetworkStatus() {
       toast.warning("You're offline", {
         id: "network",
         duration: Infinity,
-        description: "Taking and editing photos still works. Saving online, QR links and your gallery need internet.",
+        description: "Taking photos still works. Saving to the event album needs internet.",
       });
     } else if (wasOffline.current) {
       wasOffline.current = false;

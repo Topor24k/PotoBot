@@ -1,8 +1,9 @@
+import { MAX_TAKES } from "./frames";
+import { newId } from "./store";
 import type { Shot } from "./types";
-import { newId } from "@/lib/render/templates";
 
-export const MAX_PHOTOS = 8;
-const MAX_EDGE = 2400;
+export const MAX_PHOTOS = MAX_TAKES;
+const MAX_SIDE = 1280;
 
 async function decode(file: File): Promise<ImageBitmap | HTMLImageElement> {
   try {
@@ -22,8 +23,8 @@ async function decode(file: File): Promise<ImageBitmap | HTMLImageElement> {
 }
 
 /**
- * Turn picked image files into booth shots: oriented, downscaled to a sane
- * size and re-encoded as JPEG so they behave exactly like camera captures.
+ * Turn picked image files into takes, exactly like camera photos:
+ * the middle square, at most 1280px, saved as JPEG.
  */
 export async function shotsFromFiles(files: File[]): Promise<Shot[]> {
   const shots: Shot[] = [];
@@ -32,31 +33,24 @@ export async function shotsFromFiles(files: File[]): Promise<Shot[]> {
     try {
       source = await decode(file);
     } catch {
-      continue; // unsupported format — skip it
+      continue; // unsupported format: skip it
     }
     const sw = "naturalWidth" in source ? source.naturalWidth : source.width;
     const sh = "naturalHeight" in source ? source.naturalHeight : source.height;
     if (!sw || !sh) continue;
-    const k = Math.min(1, MAX_EDGE / Math.max(sw, sh));
-    const w = Math.round(sw * k);
-    const h = Math.round(sh * k);
+    const side = Math.min(sw, sh);
+    const out = Math.min(side, MAX_SIDE);
     const canvas = document.createElement("canvas");
-    canvas.width = w;
-    canvas.height = h;
-    canvas.getContext("2d")!.drawImage(source, 0, 0, w, h);
+    canvas.width = out;
+    canvas.height = out;
+    const ctx = canvas.getContext("2d")!;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(source, (sw - side) / 2, (sh - side) / 2, side, side, 0, 0, out, out);
     if ("close" in source) source.close();
     const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", 0.92));
     canvas.width = canvas.height = 0;
     if (!blob) continue;
-    shots.push({
-      id: newId("shot"),
-      blob,
-      url: URL.createObjectURL(blob),
-      width: w,
-      height: h,
-      takenAt: file.lastModified || Date.now(),
-      clip: null,
-    });
+    shots.push({ id: newId("shot"), blob, url: URL.createObjectURL(blob), width: out, height: out, takenAt: file.lastModified || Date.now() });
   }
   return shots;
 }

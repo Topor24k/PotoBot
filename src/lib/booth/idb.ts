@@ -1,4 +1,4 @@
-const DB_NAME = "potobot";
+const DB_NAME = "benbybooth";
 const STORE = "kv";
 
 let dbPromise: Promise<IDBDatabase> | null = null;

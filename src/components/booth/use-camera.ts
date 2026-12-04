@@ -13,11 +13,11 @@ export function cameraErrorMessage(status: CameraStatus): { title: string; body:
         body: "Allow camera access in your browser's address bar or site settings, then tap Try again.",
       };
     case "notfound":
-      return { title: "No camera found", body: "Connect a camera or open POTOBOT on a phone or tablet." };
+      return { title: "No camera found", body: "Open BenbyBooth on a phone or tablet with a camera." };
     case "insecure":
       return {
         title: "Camera needs a secure connection",
-        body: "Open POTOBOT over https:// (or localhost) so your browser allows the camera.",
+        body: "Open BenbyBooth over https:// so your browser allows the camera.",
       };
     case "busy":
       return { title: "Camera is in use", body: "Close other apps or tabs using the camera, then tap Try again." };
@@ -35,12 +35,14 @@ type Lens = "main" | "ultra";
 export type ZoomStop = { key: string; label: string; ariaLabel: string; active: boolean; lens: "main" | "ultra"; zoom: number };
 
 const ULTRA_WIDE_RE = /ultra[\s-]?wide/i;
+/** Photos are saved at most this many pixels wide (the biggest frame spot is ~860px). */
+const MAX_PHOTO_SIDE = 1280;
 
 function fmtZoom(v: number) {
   return v < 1 ? `.${Math.round(v * 10)}` : `${Number.isInteger(v) ? v : v.toFixed(1)}`;
 }
 
-export function useCamera({ facing, audio }: { facing: Facing; audio: boolean }) {
+export function useCamera({ facing }: { facing: Facing }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const [stream, setStream] = useState<MediaStream | null>(null);
@@ -93,10 +95,7 @@ export function useCamera({ facing, audio }: { facing: Facing; audio: boolean })
       resizeMode: { ideal: "none" },
     };
     try {
-      const s = await navigator.mediaDevices.getUserMedia({
-        video,
-        audio: audio ? { echoCancellation: true, noiseSuppression: true } : false,
-      });
+      const s = await navigator.mediaDevices.getUserMedia({ video, audio: false });
       if (id !== reqId.current) {
         s.getTracks().forEach((t) => t.stop());
         return;
@@ -142,7 +141,7 @@ export function useCamera({ facing, audio }: { facing: Facing; audio: boolean })
       else if (name === "NotReadableError" || name === "AbortError") setStatus("busy");
       else setStatus("error");
     }
-  }, [facing, audio, lens, applyZoom]);
+  }, [facing, lens, applyZoom]);
 
   useEffect(() => {
     // starting the camera is syncing with an external system
@@ -178,26 +177,30 @@ export function useCamera({ facing, audio }: { facing: Facing; audio: boolean })
     }
   }, []);
 
-  /** Grab a full-resolution still from the live video. */
+  /**
+   * Grab a square (1:1) photo from the middle of the live video: the same part
+   * the square viewfinder shows.
+   */
   const capture = useCallback(async (mirror: boolean) => {
     const v = videoRef.current;
     if (!v || !v.videoWidth) throw new Error("Camera not ready");
-    const w = v.videoWidth;
-    const h = v.videoHeight;
+    const side = Math.min(v.videoWidth, v.videoHeight);
+    const out = Math.min(side, MAX_PHOTO_SIDE);
     const canvas = document.createElement("canvas");
-    canvas.width = w;
-    canvas.height = h;
+    canvas.width = out;
+    canvas.height = out;
     const ctx = canvas.getContext("2d")!;
+    ctx.imageSmoothingQuality = "high";
     if (mirror) {
-      ctx.translate(w, 0);
+      ctx.translate(out, 0);
       ctx.scale(-1, 1);
     }
-    ctx.drawImage(v, 0, 0, w, h);
+    ctx.drawImage(v, (v.videoWidth - side) / 2, (v.videoHeight - side) / 2, side, side, 0, 0, out, out);
     const blob = await new Promise<Blob>((resolve, reject) =>
-      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Capture failed"))), "image/jpeg", 0.95),
+      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Capture failed"))), "image/jpeg", 0.92),
     );
     canvas.width = canvas.height = 0;
-    return { blob, width: w, height: h };
+    return { blob, width: out, height: out };
   }, []);
 
   /** Lens / zoom chips like a phone camera app (.5, 1×, 2). Empty when there's nothing to choose. */

@@ -1,27 +1,23 @@
 import type { Metadata, Viewport } from "next";
 import { NetworkStatus } from "@/components/site/network-status";
 import { Toaster } from "@/components/ui/sonner";
-import { TooltipProvider } from "@/components/ui/tooltip";
 import { UI_FONT_VARIABLES } from "@/lib/fonts";
 import "./globals.css";
 
 export const metadata: Metadata = {
   title: {
-    default: "POTOBOT — Every Snap Tells a Story",
-    template: "%s · POTOBOT",
+    default: "BenbyBooth",
+    template: "%s · BenbyBooth",
   },
-  description:
-    "A DIY digital photobooth in your browser. Take pictures, design your photo strip, download it, and scan its QR code to relive the moment.",
-  applicationName: "POTOBOT",
-  appleWebApp: { capable: true, title: "POTOBOT", statusBarStyle: "black-translucent" },
+  description: "Scan, pick a frame, strike a pose. Your BenbyBooth photo is saved to the event album and to your phone.",
+  applicationName: "BenbyBooth",
+  appleWebApp: { capable: true, title: "BenbyBooth", statusBarStyle: "black-translucent" },
   formatDetection: { telephone: false },
 };
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f4f2ed" },
-    { media: "(prefers-color-scheme: dark)", color: "#0b0b0c" },
-  ],
+  themeColor: "#0c0e24",
+  colorScheme: "dark",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -29,15 +25,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${UI_FONT_VARIABLES} h-full antialiased`} suppressHydrationWarning>
-      <head>
-        <script
-          // Hide the pre-hydration splash shell for visitors who already saw it this session.
-          dangerouslySetInnerHTML={{
-            __html: `try{if(sessionStorage.getItem("potobot:splash")==="1"&&location.search.indexOf("intro=1")<0)document.documentElement.dataset.splash="seen"}catch(e){}`,
-          }}
-        />
-      </head>
+    <html lang="en" className={`${UI_FONT_VARIABLES} dark h-full antialiased`}>
       <body className="flex min-h-full flex-col">
         <a
           href="#main"
@@ -45,7 +33,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         >
           Skip to content
         </a>
-        <TooltipProvider delayDuration={300}>{children}</TooltipProvider>
+        {children}
         <Toaster position="top-center" richColors closeButton />
         <NetworkStatus />
       </body>

@@ -26,7 +26,7 @@ next-env.d.ts
 
 # ---------------------------------------------------------------
 # Secrets & environment
-# .env.local holds the Supabase secret key: never commit it.
+# .env.local holds the Drive upload secret: never commit it.
 # .env.example only has placeholders and documents the setup.
 # ---------------------------------------------------------------
 .env*
@@ -47,6 +47,8 @@ supabase/.branches/
 # ---------------------------------------------------------------
 # design reference mockups used while building the UI
 /image/
+# Original frame templates (84 MB); the app uses public/frames, built by `npm run frames`
+/PhotoBoothTemplate/
 # local AI assistant / preview tooling
 /.claude/
 
