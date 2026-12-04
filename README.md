@@ -23,14 +23,15 @@ cp .env.example .env.local   # then fill in the values
 npm run dev
 ```
 
-Phones only allow the camera on **https://** pages (or `localhost`). Deploy to Vercel for the event, or use an HTTPS
-tunnel while testing, and set `NEXT_PUBLIC_SITE_URL` to that address so the QR opens on phones.
+Phones only allow the camera on **https://** pages (or `localhost`). Deploy to Vercel for the event. The kiosk QR always
+points to the address the kiosk is open on, so opening `https://benbybooth.vercel.app` on the laptop is all it takes.
+While testing on `localhost`, set `NEXT_PUBLIC_SITE_URL` to an HTTPS tunnel address so the QR opens on phones.
 
 ### Environment variables (Vercel → Project → Settings → Environment Variables)
 
 | Name | Value |
 | --- | --- |
-| `NEXT_PUBLIC_SITE_URL` | The app's public address, e.g. `https://benbybooth.vercel.app` (no trailing slash) |
+| `NEXT_PUBLIC_SITE_URL` | Optional. Only used when the kiosk runs on `localhost`, e.g. an HTTPS tunnel address. Not needed on Vercel. |
 | `DRIVE_UPLOAD_URL` | The Apps Script **Web app URL** (ends in `/exec`) |
 | `DRIVE_UPLOAD_SECRET` | The same secret text as in `Code.gs` |
 

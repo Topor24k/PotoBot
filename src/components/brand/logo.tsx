@@ -21,19 +21,11 @@ export function Wordmark({ className }: { className?: string }) {
   );
 }
 
-/** Editorial lockup for light (ivory) surfaces: a burgundy seal with a champagne ring, then the name in serif. */
+/** Editorial wordmark for light (ivory) surfaces: the name in serif, "Booth" in burgundy italic. */
 export function LogoEditorial({ className }: { className?: string }) {
   return (
-    <span className={cn("inline-flex items-center gap-3.5 text-charcoal", className)}>
-      <span
-        aria-hidden="true"
-        className="grid size-10 place-items-center rounded-full bg-burgundy font-heading text-base font-semibold italic leading-none text-ivory ring-1 ring-champagne ring-offset-2 ring-offset-ivory"
-      >
-        Bb
-      </span>
-      <span className="font-heading text-2xl font-normal tracking-tight">
-        Benby<span className="italic text-burgundy">Booth</span>
-      </span>
+    <span className={cn("font-heading text-2xl font-normal tracking-tight text-charcoal", className)}>
+      Benby<span className="italic text-burgundy">Booth</span>
     </span>
   );
 }

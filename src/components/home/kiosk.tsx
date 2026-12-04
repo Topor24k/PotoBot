@@ -1,9 +1,9 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element */
-import { ArrowRight, Expand, Minimize } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import Link from "next/link";
-import { type CSSProperties, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { type CSSProperties, useEffect, useMemo, useSyncExternalStore } from "react";
 import { LogoEditorial } from "@/components/brand/logo";
 import { FRAMES } from "@/lib/booth/frames";
 import { qrMatrix, siteUrl } from "@/lib/qr";
@@ -68,31 +68,14 @@ function useWakeLock() {
   }, []);
 }
 
-function useFullscreen() {
-  const [on, setOn] = useState(false);
-  useEffect(() => {
-    const sync = () => setOn(Boolean(document.fullscreenElement));
-    document.addEventListener("fullscreenchange", sync);
-    return () => document.removeEventListener("fullscreenchange", sync);
-  }, []);
-  const supported = useSyncExternalStore(noopSubscribe, () => Boolean(document.fullscreenEnabled), () => false);
-  const toggle = () => {
-    if (document.fullscreenElement) void document.exitFullscreen();
-    else void document.documentElement.requestFullscreen().catch(() => undefined);
-  };
-  return { on, supported, toggle };
-}
-
 /**
  * The event screen: shown on an open laptop. Guests line up and scan the QR,
  * which opens the booth on their own phone.
  */
 export function Kiosk() {
   useWakeLock();
-  const fullscreen = useFullscreen();
-  // The address is only known in the browser when NEXT_PUBLIC_SITE_URL isn't set.
+  // The kiosk's own address is only known in the browser.
   const boothUrl = useSyncExternalStore(noopSubscribe, () => `${siteUrl()}/booth`, () => null);
-  const shortUrl = boothUrl?.replace(/^https?:\/\//, "");
 
   return (
     <main
@@ -110,7 +93,6 @@ export function Kiosk() {
       <div className="flex min-h-0 flex-col px-(--px) py-(--py)">
         <header className="flex items-center justify-between gap-6 border-b border-charcoal/15 pb-[clamp(0.75rem,1.8svh,1.25rem)]">
           <LogoEditorial />
-          <p className={cn(LABEL, "hidden text-taupe sm:block")}>Benby Group of Companies</p>
         </header>
 
         <div className="flex min-h-0 flex-1 flex-col gap-[clamp(1.25rem,3svh,2.5rem)] pb-[clamp(1rem,2.4svh,2rem)] pt-[clamp(1.25rem,3.4svh,2.75rem)]">
@@ -202,17 +184,6 @@ export function Kiosk() {
       >
         <div aria-hidden="true" className="pointer-events-none absolute inset-(--inset) border border-champagne/55" />
 
-        {fullscreen.supported && (
-          <button
-            type="button"
-            onClick={fullscreen.toggle}
-            className="absolute right-[calc(var(--inset)+0.75rem)] top-[calc(var(--inset)+0.75rem)] hidden items-center gap-2 px-3 py-2 text-[0.7rem] font-medium uppercase tracking-[0.24em] text-ivory/80 transition-colors hover:text-ivory focus-visible:outline-ivory lg:inline-flex"
-          >
-            {fullscreen.on ? <Minimize aria-hidden="true" className="size-3.5" /> : <Expand aria-hidden="true" className="size-3.5" />}
-            {fullscreen.on ? "Exit full screen" : "Full screen"}
-          </button>
-        )}
-
         <div className="w-[min(100%,50svh)] bg-ivory p-[7%] outline-1 outline-offset-[-0.6rem] outline-champagne/80">
           <div className="aspect-square w-full">
             {boothUrl ? <QrCode text={boothUrl} className="block size-full" /> : <div className="size-full bg-sand" />}
@@ -225,15 +196,6 @@ export function Kiosk() {
         <p className="mt-[clamp(0.75rem,1.8svh,1.1rem)] max-w-[32ch] text-center text-[clamp(0.95rem,1.9svh,1.2rem)] leading-relaxed text-ivory/85">
           Open your phone&apos;s camera, point it at the code, then tap the link that appears.
         </p>
-
-        <div className="mt-[clamp(1.25rem,3.4svh,2.25rem)] w-[min(100%,50svh)]">
-          <p className={cn(LABEL, "flex items-center gap-4 text-ivory/80")}>
-            <span aria-hidden="true" className="h-px flex-1 bg-champagne/55" />
-            No scanner? Type
-            <span aria-hidden="true" className="h-px flex-1 bg-champagne/55" />
-          </p>
-          <p className="mt-2 break-all text-center font-mono text-[clamp(0.95rem,2svh,1.25rem)] text-ivory">{shortUrl ?? "…"}</p>
-        </div>
       </section>
     </main>
   );
