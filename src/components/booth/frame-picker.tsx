@@ -1,7 +1,6 @@
 "use client";
 
-/* eslint-disable @next/next/no-img-element */
-import { Check } from "lucide-react";
+import { Camera, Check } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
@@ -14,28 +13,82 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { type Frame, FRAMES, slotStyle } from "@/lib/booth/frames";
+import { type Frame, FRAMES, slotGrid } from "@/lib/booth/frames";
 import { useBooth } from "@/lib/booth/store";
 import { cn } from "@/lib/utils";
 import { BoothShell } from "./booth-shell";
+import { Holly, SamplePortrait } from "./festive";
 import { useBoothSession } from "./use-booth-session";
 
-/** Frame preview with every photo spot outlined and numbered. */
-export function FrameOutline({ frame, className, imgClassName }: { frame: Frame; className?: string; imgClassName?: string }) {
+/** Where the holly sits on each card (by position in the list), like decorations hung on the cards. */
+const HOLLY: Record<number, string> = {
+  0: "-top-5 left-1/2 w-16 -translate-x-1/2",
+  1: "-bottom-4 -right-3 w-12 -rotate-[25deg]",
+  3: "-top-5 -left-4 w-14 rotate-[20deg]",
+};
+
+/**
+ * One frame as a numbered card: only its photo arrangement, filled with sample guests.
+ * The frame's own design stays hidden until the photo is made.
+ */
+function FrameCard({ frame, index, current, onPick }: { frame: Frame; index: number; current: boolean; onPick: () => void }) {
+  const grid = slotGrid(frame);
+  const numberRight = index % 2 === 1;
   return (
-    <span className={cn("relative block max-w-full", className)}>
-      <img src={frame.thumb} alt="" width={frame.width} height={frame.height} className={cn("block h-auto w-auto max-w-full rounded-sm", imgClassName)} />
-      {frame.slots.map((slot, i) => (
+    <button
+      type="button"
+      onClick={onPick}
+      aria-label={`${frame.name}: ${frame.detail}`}
+      aria-current={current ? "true" : undefined}
+      className={cn(
+        "ice-card relative block w-full rounded-2xl px-3 pb-3 pt-11 transition-transform duration-150 motion-safe:hover:-translate-y-0.5 motion-safe:active:translate-y-0",
+        // the coloured back layer uses box-shadow, so "selected" and focus use outlines
+        current && "outline-3 outline-offset-3 outline-brand",
+        "focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-white",
+        index < 2 ? "layer-holly" : "layer-pine",
+      )}
+    >
+      <span
+        aria-hidden="true"
+        className={cn(
+          "sticker-number pointer-events-none absolute -top-5 font-rounded text-[clamp(2.75rem,7svh,3.75rem)] leading-none",
+          numberRight ? "right-3" : "left-3",
+        )}
+      >
+        {frame.count}
+      </span>
+
+      {/* the photo spots, sized to fit the card and keep their arrangement */}
+      <span className="relative block h-[clamp(8.5rem,23svh,15rem)] [container-type:size]">
         <span
-          key={i}
-          className="absolute grid place-items-center rounded-[3px] border-2 border-dashed border-brand bg-brand/15"
-          style={slotStyle(frame, slot)}
-          aria-hidden="true"
+          className="absolute left-1/2 top-1/2 grid -translate-x-1/2 -translate-y-1/2 gap-1.5"
+          style={{
+            width: `min(100cqw, calc(100cqh * ${grid.cols / grid.rows}))`,
+            aspectRatio: `${grid.cols} / ${grid.rows}`,
+            gridTemplateColumns: `repeat(${grid.cols}, minmax(0, 1fr))`,
+            gridTemplateRows: `repeat(${grid.rows}, minmax(0, 1fr))`,
+          }}
         >
-          <span className="grid size-6 place-items-center rounded-full bg-brand font-mono text-xs font-bold text-brand-foreground shadow">{i + 1}</span>
+          {grid.cells.map((cell, j) => (
+            <span
+              key={j}
+              style={{ gridColumn: cell.col, gridRow: cell.row }}
+              className="overflow-hidden rounded-md bg-white p-[3px] shadow-[0_2px_6px_rgb(21_55_127/0.35)]"
+            >
+              <SamplePortrait variant={index * 3 + j} className="rounded-[4px]" />
+            </span>
+          ))}
         </span>
-      ))}
-    </span>
+      </span>
+
+      {HOLLY[index] && <Holly className={cn("pointer-events-none absolute drop-shadow-[0_2px_2px_rgb(0_0_0/0.35)]", HOLLY[index])} />}
+
+      {current && (
+        <span className="absolute -bottom-3 left-1/2 grid size-7 -translate-x-1/2 place-items-center rounded-full bg-brand text-brand-foreground shadow">
+          <Check aria-hidden="true" className="size-4" strokeWidth={3} />
+        </span>
+      )}
+    </button>
   );
 }
 
@@ -59,38 +112,24 @@ export function FramePicker() {
 
   return (
     <BoothShell step={1} back={{ href: "/", label: "Back to the start" }}>
-      <div className="pb-4 pt-2 text-center sm:pb-8 sm:pt-6">
-        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Choose your frame</h1>
-        <p className="mt-2 text-muted-foreground">Your photos go into the spots outlined in gold.</p>
+      <div className="pb-7 pt-1 text-center sm:pb-9 sm:pt-4">
+        <h1 className="font-poster text-[clamp(2.9rem,8.4svh,4.75rem)] font-normal uppercase leading-[0.9] tracking-[0.05em] text-white [text-shadow:0_4px_0_rgb(0_0_0/0.35)]">
+          Choose your
+          <span className="flex items-center justify-center gap-[0.18em] sm:ml-[0.25em] sm:inline-flex">
+            frame
+            <Camera aria-hidden="true" strokeWidth={2.25} className="-mt-[0.1em] size-[0.78em] rotate-12 drop-shadow-[0_4px_0_rgb(0_0_0/0.35)]" />
+          </span>
+        </h1>
+        <p className="mt-2 text-sm text-muted-foreground sm:text-base">Tap how many photos you want.</p>
       </div>
 
-      <ul className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
-        {FRAMES.map((f) => {
-          const current = f.id === frameId;
+      {/* staggered 2×2, like the reference: wide card beside a narrow one, then the other way round */}
+      <ul className="mx-auto grid w-full max-w-xl grid-cols-5 gap-x-3 gap-y-8 px-1 sm:gap-x-5 sm:gap-y-10">
+        {FRAMES.map((f, i) => {
+          const g = slotGrid(f);
           return (
-            <li key={f.id}>
-              <button
-                type="button"
-                onClick={() => pick(f)}
-                aria-label={`${f.name}: ${f.detail}`}
-                aria-current={current ? "true" : undefined}
-                className={cn(
-                  "group flex h-full w-full flex-col items-center gap-3 rounded-2xl border bg-white/[0.04] p-3 text-center transition-colors sm:p-4",
-                  "hover:border-brand/70 hover:bg-white/[0.07] focus-visible:outline-2 focus-visible:outline-offset-2",
-                  current ? "border-brand ring-1 ring-brand" : "border-white/12",
-                )}
-              >
-                <span className="grid h-[min(24svh,15rem)] w-full place-items-center sm:h-72">
-                  <FrameOutline frame={f} imgClassName="max-h-[min(24svh,15rem)] sm:max-h-72" />
-                </span>
-                <span>
-                  <span className="flex items-center justify-center gap-1.5 font-heading text-lg font-bold">
-                    {current && <Check aria-hidden="true" className="size-4 text-brand" />}
-                    {f.name}
-                  </span>
-                  <span className="block text-sm text-muted-foreground">{f.detail}</span>
-                </span>
-              </button>
+            <li key={f.id} className={g.cols / g.rows >= 1 ? "col-span-3" : "col-span-2"}>
+              <FrameCard frame={f} index={i} current={f.id === frameId} onPick={() => pick(f)} />
             </li>
           );
         })}

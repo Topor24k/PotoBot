@@ -17,6 +17,8 @@
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
   --font-heading: var(--font-playfair);
+  --font-poster: var(--font-bebas);
+  --font-rounded: var(--font-fredoka);
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -62,6 +64,13 @@
   --color-taupe: #6a5f58;
   /* a printed frame lying on paper */
   --shadow-print: 0 24px 32px -22px rgb(33 29 27 / 0.55), 0 2px 5px rgb(33 29 27 / 0.08);
+
+  /* Frame picker cards: frosty blue panels with sticker numbers, holly red and pine green layers behind */
+  --color-ice: #eaf4fd;
+  --color-ice-deep: #b3cfee;
+  --color-sticker: #1f4fbf;
+  --color-sticker-shade: #15377f;
+  --color-pine: #1f7a45;
 }
 
 :root,
@@ -167,6 +176,39 @@
   }
   .text-gold-glow {
     text-shadow: 0 0 28px rgb(244 220 122 / 0.35);
+  }
+  /* frosty card with a light dusting of snow */
+  .ice-card {
+    background-image:
+      radial-gradient(rgb(255 255 255 / 0.75) 1px, transparent 1.6px),
+      radial-gradient(rgb(255 255 255 / 0.45) 0.8px, transparent 1.3px),
+      linear-gradient(to bottom, var(--color-ice, #eaf4fd), var(--color-ice-deep, #b3cfee));
+    background-size:
+      22px 22px,
+      13px 13px,
+      100% 100%;
+    background-position:
+      0 0,
+      7px 9px,
+      0 0;
+  }
+  /* white number with a thick blue outline and a dropped edge, like a sticker */
+  .sticker-number {
+    color: #fff;
+    -webkit-text-stroke: 0.16em var(--color-sticker, #1f4fbf);
+    paint-order: stroke fill;
+    text-shadow: 0 0.08em 0 var(--color-sticker-shade, #15377f);
+  }
+  /* a coloured card layered behind, peeking out bottom-left, plus a soft drop shadow */
+  .layer-holly {
+    box-shadow:
+      -6px 6px 0 0 var(--holly),
+      -6px 16px 26px -12px rgb(0 0 0 / 0.6);
+  }
+  .layer-pine {
+    box-shadow:
+      -6px 6px 0 0 var(--color-pine, #1f7a45),
+      -6px 16px 26px -12px rgb(0 0 0 / 0.6);
   }
 }
 

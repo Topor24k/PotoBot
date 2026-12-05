@@ -46,6 +46,28 @@ export const minTakes = (frame: Frame) => Math.max(2, frame.count);
 /** One spare take by default, so there's a choice without a long wait. */
 export const defaultTakes = (frame: Frame) => Math.min(MAX_TAKES, Math.max(minTakes(frame), frame.count + 1));
 
+/** Groups nearby values (slot edges that line up) and returns each value's group index. */
+function clusterIndex(values: number[], tolerance: number) {
+  const starts: number[] = [];
+  for (const v of [...values].sort((a, b) => a - b)) if (!starts.length || v - starts[starts.length - 1] > tolerance) starts.push(v);
+  return values.map((v) => starts.filter((s) => s <= v + tolerance).length - 1);
+}
+
+/**
+ * The frame's photo arrangement as a simple grid (rows × columns), without the artwork:
+ * 1 → 1×1, 2 → 2 rows, 3 → 3 rows, 4 → 2×2. Cells come in slot order.
+ */
+export function slotGrid(frame: Frame) {
+  const tolerance = frame.width * 0.08;
+  const cols = clusterIndex(frame.slots.map((s) => s.x), tolerance);
+  const rows = clusterIndex(frame.slots.map((s) => s.y), tolerance);
+  return {
+    cols: Math.max(...cols) + 1,
+    rows: Math.max(...rows) + 1,
+    cells: frame.slots.map((_, i) => ({ col: cols[i] + 1, row: rows[i] + 1 })),
+  };
+}
+
 /** Percent box of a slot inside its frame, for CSS layouts. */
 export function slotStyle(frame: Frame, slot: Slot) {
   return {
