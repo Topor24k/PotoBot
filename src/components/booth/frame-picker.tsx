@@ -1,6 +1,7 @@
 "use client";
 
 import { Camera, Check } from "lucide-react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
@@ -17,8 +18,22 @@ import { type Frame, FRAMES, slotGrid } from "@/lib/booth/frames";
 import { useBooth } from "@/lib/booth/store";
 import { cn } from "@/lib/utils";
 import { BoothShell } from "./booth-shell";
-import { Holly, SamplePortrait } from "./festive";
+import { Holly } from "./festive";
 import { useBoothSession } from "./use-booth-session";
+
+const PORTRAITS = [
+  "/portraits/portrait-09.jpg",
+  "/portraits/portrait-01.jpg",
+  "/portraits/portrait-02.jpg",
+  "/portraits/portrait-03.jpg",
+  "/portraits/portrait-04.jpg",
+  "/portraits/portrait-05.jpg",
+  "/portraits/portrait-06.jpg",
+  "/portraits/portrait-07.jpg",
+  "/portraits/portrait-08.jpg",
+];
+
+const PHOTO_MATS = ["#f0c536", "#e890a8", "#c2e6df", "#d8c8f2", "#efb875", "#9fd8ee", "#efcbd5", "#a9d8a4", "#f5d992"];
 
 /** Where the holly sits on each card (by position in the list), like decorations hung on the cards. */
 const HOLLY: Record<number, string> = {
@@ -41,7 +56,7 @@ function FrameCard({ frame, index, current, onPick }: { frame: Frame; index: num
       aria-label={`${frame.name}: ${frame.detail}`}
       aria-current={current ? "true" : undefined}
       className={cn(
-        "ice-card relative block w-full rounded-2xl px-3 pb-3 pt-11 transition-transform duration-150 motion-safe:hover:-translate-y-0.5 motion-safe:active:translate-y-0",
+        "ice-card relative block w-full rounded-lg px-3 pb-3 pt-11 transition-transform duration-150 motion-safe:hover:-translate-y-0.5 motion-safe:active:translate-y-0",
         // the coloured back layer uses box-shadow, so "selected" and focus use outlines
         current && "outline-3 outline-offset-3 outline-brand",
         "focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-white",
@@ -63,7 +78,7 @@ function FrameCard({ frame, index, current, onPick }: { frame: Frame; index: num
         <span
           className="absolute left-1/2 top-1/2 grid -translate-x-1/2 -translate-y-1/2 gap-1.5"
           style={{
-            width: `min(100cqw, calc(100cqh * ${grid.cols / grid.rows}))`,
+            width: `min(78cqw, calc(78cqh * ${grid.cols / grid.rows}))`,
             aspectRatio: `${grid.cols} / ${grid.rows}`,
             gridTemplateColumns: `repeat(${grid.cols}, minmax(0, 1fr))`,
             gridTemplateRows: `repeat(${grid.rows}, minmax(0, 1fr))`,
@@ -72,10 +87,20 @@ function FrameCard({ frame, index, current, onPick }: { frame: Frame; index: num
           {grid.cells.map((cell, j) => (
             <span
               key={j}
-              style={{ gridColumn: cell.col, gridRow: cell.row }}
-              className="overflow-hidden rounded-md bg-white p-[3px] shadow-[0_2px_6px_rgb(21_55_127/0.35)]"
+              style={{ gridColumn: cell.col, gridRow: cell.row, backgroundColor: PHOTO_MATS[(index * 3 + j) % PHOTO_MATS.length] }}
+              className="overflow-hidden rounded-[5px] p-1.5 shadow-[0_2px_6px_rgb(21_55_127/0.35)]"
             >
-              <SamplePortrait variant={index * 3 + j} className="rounded-[4px]" />
+              <span className="relative block size-full overflow-hidden rounded-[2px]">
+                <Image
+                  src={PORTRAITS[(index * 3 + j) % PORTRAITS.length]}
+                  alt=""
+                  aria-hidden="true"
+                  fill
+                  sizes="(max-width: 640px) 24vw, 140px"
+                  loading={index === 0 && j === 0 ? "eager" : "lazy"}
+                  className="object-cover"
+                />
+              </span>
             </span>
           ))}
         </span>
@@ -113,7 +138,7 @@ export function FramePicker() {
   return (
     <BoothShell step={1} back={{ href: "/", label: "Back to the start" }}>
       <div className="pb-7 pt-1 text-center sm:pb-9 sm:pt-4">
-        <h1 className="font-poster text-[clamp(2.9rem,8.4svh,4.75rem)] font-normal uppercase leading-[0.9] tracking-[0.05em] text-white [text-shadow:0_4px_0_rgb(0_0_0/0.35)]">
+        <h1 className="font-poster text-[3rem] font-normal uppercase leading-[0.9] tracking-[0.05em] text-white [text-shadow:0_4px_0_rgb(0_0_0/0.35)] sm:text-[clamp(2.9rem,8.4svh,4.75rem)]">
           Choose your
           <span className="flex items-center justify-center gap-[0.18em] sm:ml-[0.25em] sm:inline-flex">
             frame
