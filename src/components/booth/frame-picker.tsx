@@ -22,18 +22,14 @@ import { Holly } from "./festive";
 import { useBoothSession } from "./use-booth-session";
 
 const PORTRAITS = [
-  "/portraits/portrait-09.jpg",
-  "/portraits/portrait-01.jpg",
   "/portraits/portrait-02.jpg",
-  "/portraits/portrait-03.jpg",
-  "/portraits/portrait-04.jpg",
-  "/portraits/portrait-05.jpg",
-  "/portraits/portrait-06.jpg",
-  "/portraits/portrait-07.jpg",
-  "/portraits/portrait-08.jpg",
+  "/portraits/portrait-man-01.jpg",
+  "/portraits/portrait-man-02.jpg",
+  "/portraits/portrait-man-03.jpg",
+  "/portraits/portrait-man-04.jpg",
 ];
 
-const PHOTO_MATS = ["#f0c536", "#e890a8", "#c2e6df", "#d8c8f2", "#efb875", "#9fd8ee", "#efcbd5", "#a9d8a4", "#f5d992"];
+const PHOTO_MATS = ["#e890a8", "#f0c536", "#c2e6df", "#d8c8f2", "#efb875"];
 
 /** Where the holly sits on each card (by position in the list), like decorations hung on the cards. */
 const HOLLY: Record<number, string> = {
